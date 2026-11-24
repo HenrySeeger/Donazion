@@ -4,6 +4,7 @@ import styles from "../page.module.css";
 import Nav from "../page_navigation";
 import CategoriesTable from "./boundary";
 import Link from 'next/link';
+import { awsInstance } from '../AWS';
 
 export interface jsonFormat {
   name: string;
@@ -48,7 +49,7 @@ let test_input: jsonFormat[] = [
           high : 93
         },
         {
-          IID : 4,
+          IID : 6,
           name : "Gas Stove",
           low : 52,
           high : 130
@@ -61,13 +62,13 @@ let test_input: jsonFormat[] = [
     items : 
       [
         {
-          IID : 5,
+          IID : 4,
           name : "Chest",
           low : 26.0,
           high : 99.0
         },
         {
-          IID : 6,
+          IID : 5,
           name : "Coffee Table",
           low : 16.0,
           high : 67.0
@@ -76,7 +77,20 @@ let test_input: jsonFormat[] = [
   }
 ]
 
-export default function Home() {
+export default function Home() {  const [catalogData, setCatalogData] = React.useState<jsonFormat[]>([])
+  
+  async function openPage(): Promise<jsonFormat[]> {
+    const response = await awsInstance.get("orgShowDashboard");
+    return response.data;
+  }
+  
+  React.useEffect(() => {
+    async function loadData() {
+      setCatalogData(await openPage())
+    }
+    loadData()
+  }, [])
+
   return (
     <div className={styles.page}>
       <Nav current_page="item categories"/>

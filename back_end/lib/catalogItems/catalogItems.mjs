@@ -7,16 +7,38 @@ var pool = mysql.createPool({
     database: process.env.RDS_DATABASE
 })
 
+const getCatalogInfo = () => {
+  return new Promise((resolve, reject) => {
+    const query = `SELECT
+                      ci.CID,
+                      ci.IID,
+                      ci.name,
+                      ci.low,
+                      ci.high
+                    FROM categories c
+                    LEFT JOIN category_items ci
+                      ON c.CID = ci.CID
+                    GROUP BY c.CID
+                    ORDER BY c.CID`
+    pool.query(query, (error, rows) => {
+      if (error) {
+        reject(new Error(error))
+      } else {
+        resolve(rows || [])
+      }
+    })
+  })
+}
+
 export const handler = async (event) => {
   let result
   let code
   
   try {
-    
-    result = ""
-    code = 200 // Can also produce a 400
+    result = await getCatalogInfo()
+    code = 200
   } catch (error) {
-    result = error // May want to include additional text around the given error message
+    result = error
     code = 400
   }
 

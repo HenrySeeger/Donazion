@@ -83,3 +83,63 @@ mockAwsInstance.onGet("/listDonationCenters").reply(200, [
     "inventoryValue" : 120
   },
 ])
+
+mockAwsInstance.onGet("/getCatalog").reply(200, [
+  {
+    name : "Household Goods",
+    CID : 1,
+    items : 
+      [
+        {
+          IID : 1,
+          name : "Towel",
+          low : 4.35,
+          high : 15.0
+        },
+        {
+          IID : 2,
+          name : "Blanket",
+          low : 3.0,
+          high : 16.0
+        }
+      ]
+  },
+  {
+    name : "Appliances",
+    CID : 2,
+    items : 
+      [
+        {
+          IID : 3,
+          name : "Air Conditioner",
+          low : 21,
+          high : 93
+        },
+        {
+          IID : 6,
+          name : "Gas Stove",
+          low : 52,
+          high : 130
+        }
+      ]
+  },
+  {
+    name: "Furniture",
+    CID : 3,
+    items : 
+      [
+        {
+          IID : 4,
+          name : "Chest",
+          low : 26.0,
+          high : 99.0
+        },
+        {
+          IID : 5,
+          name : "Coffee Table",
+          low : 16.0,
+          high : 67.0
+        }
+      ]
+  }
+])

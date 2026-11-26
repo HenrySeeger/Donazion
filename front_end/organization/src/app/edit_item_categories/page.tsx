@@ -3,6 +3,7 @@ import React from 'react'
 import styles from "../page.module.css";
 import CategoriesTable from "./boundary";
 import Link from 'next/link';
+import { awsInstance } from '../AWS';
 
 export interface jsonFormat {
   name: string;
@@ -13,6 +14,17 @@ export interface jsonFormat {
     low: number;
     high: number;
   }[];
+}
+
+export interface addDelFormat {
+  level: "category" | "item",
+  ID: number
+}
+
+export interface changesFormat {
+  column: string,
+  ID: number,
+  value: string | number
 }
 
 let test_input: jsonFormat[] = [
@@ -75,24 +87,33 @@ let test_input: jsonFormat[] = [
   }
 ]
 
-export interface deletionsFormat {
-  level: "category" | "item",
-  ID: number
-}
-
-let deletions: deletionsFormat[] = []
 
 export default function Home() {
-  const [categories, setCategories] = React.useState(test_input)
-
-  function timeout(delay: number) {
-      return new Promise( res => setTimeout(res, delay) );
+  const [catalogData, setCatalogData] = React.useState<jsonFormat[]>([])
+  let additions: addDelFormat[] = [] //! Change these to be React states
+  let deletions: addDelFormat[] = []
+  let changes: changesFormat[] = []
+  
+  async function openPage(): Promise<jsonFormat[]> {
+    const response = await awsInstance.get("catalogItems");
+    return response.data;
   }
+  
+  React.useEffect(() => {
+    async function loadData() {
+      setCatalogData(await openPage())
+    }
+    loadData()
+  }, [])
 
   function clickCancel() {
-    timeout(1000)
-    setCategories(test_input)
+    async function loadData() {
+      setCatalogData(await openPage())
+    }
+    loadData()
+    additions = []
     deletions = []
+    changes = []
   }
 
   return (
@@ -104,9 +125,10 @@ export default function Home() {
       <div className={styles.disabled_nav_container_a} style={{backgroundColor: "var(--nav-deselected"}}>Edit Password</div>
     </div>
       <Link href="/item_categories" className={styles.button} style={{position: "fixed", top: "60px", right: "10px", zIndex: 0}}>Save Changes</Link>
-      <Link href="/item_categories" className={styles.button} onClick={clickCancel} style={{position: "fixed", top: "100px", right: "10px", zIndex: 0}}>Cancel</Link>
+      <Link href="/item_categories" className={styles.button} style={{position: "fixed", top: "100px", right: "10px", zIndex: 0}}>Cancel</Link>
       <h1 style={{marginTop: "20px"}}>Categories and Items</h1>
+      <button onClick={() => console.log(additions, deletions, changes, catalogData)}>Click Here</button>
       <p style={{marginBottom: "30px"}}>(Not Currently Connected to the Back End)</p>
-      <CategoriesTable categoriesJSON={categories} setCategories={setCategories} deletions={deletions}></CategoriesTable>
+      <CategoriesTable catalogData={catalogData} setCatalogData={setCatalogData} additions={additions} deletions={deletions} changes={changes}></CategoriesTable>
     </div>
 )}

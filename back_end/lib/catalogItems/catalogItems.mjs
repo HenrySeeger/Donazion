@@ -7,19 +7,9 @@ var pool = mysql.createPool({
     database: process.env.RDS_DATABASE
 })
 
-const getCatalogInfo = () => {
+const getCategories = () => {
   return new Promise((resolve, reject) => {
-    const query = `SELECT
-                      ci.CID,
-                      ci.IID,
-                      ci.name,
-                      ci.low,
-                      ci.high
-                    FROM categories c
-                    LEFT JOIN category_items ci
-                      ON c.CID = ci.CID
-                    GROUP BY c.CID
-                    ORDER BY c.CID`
+    const query = `SELECT * FROM categories`
     pool.query(query, (error, rows) => {
       if (error) {
         reject(new Error(error))
@@ -30,12 +20,40 @@ const getCatalogInfo = () => {
   })
 }
 
-export const handler = async (event) => {
+const getCategoryItems = () => {
+  return new Promise((resolve, reject) => {
+    const query = `SELECT * FROM category_items`
+    pool.query(query, (error, rows) => {
+      if (error) {
+        reject(new Error(error))
+      } else {
+        resolve(rows || [])
+      }
+    })
+  })
+}
+
+export const handler = async () => {
   let result
   let code
   
   try {
-    result = await getCatalogInfo()
+    const categories = await getCategories()
+    const items = await getCategoryItems()
+
+    result = categories.map((category) => ({
+      CID: category.CID,
+      name: category.name,
+      items: items
+        .filter((item) => item.CID === category.CID)
+        .map((item) => ({
+          IID: item.IID,
+          name: item.name,
+          low: item.low,
+          high: item.high
+        }))
+    }))
+
     code = 200
   } catch (error) {
     result = error

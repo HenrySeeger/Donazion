@@ -1,23 +1,16 @@
 import React from "react";
 import styles from "../page.module.css"
-import { jsonFormat, deletionsFormat } from "./page";
+import { jsonFormat, addDelFormat, changesFormat } from "./page";
 
-interface changesFormat {
-  column: string,
-  ID: number,
-  value: string | number
-}
-
-export default function CategoriesTable(props: {categoriesJSON: jsonFormat[], setCategories:  React.Dispatch<React.SetStateAction<jsonFormat[]>>, deletions: deletionsFormat[]}) {
-  let json: jsonFormat[] = props.categoriesJSON
-  let aL: deletionsFormat[] = []
-  const [additionLogs, setAdditionLogs] = React.useState(aL)
-  let cL: changesFormat[] = []
-  const [changeLogs, setChangeLogs] = React.useState(cL)
+export default function CategoriesTable(props: {catalogData: jsonFormat[], setCatalogData: React.Dispatch<React.SetStateAction<jsonFormat[]>>, additions: addDelFormat[], deletions: addDelFormat[], changes: changesFormat[]}) {
+  let json: jsonFormat[] = props.catalogData
+  let additions: addDelFormat[] = props.additions
+  let deletions: addDelFormat[] = props.deletions
+  let changes: changesFormat[] = props.changes
 
   function addCategory() {
     let newCID: number = Math.max(...json.map((category) => category.CID), 0) + 1
-    props.setCategories(prev => [
+    props.setCatalogData(prev => [
       ...prev,
       {
           name: "",
@@ -25,36 +18,34 @@ export default function CategoriesTable(props: {categoriesJSON: jsonFormat[], se
           items: []
       }
     ])
-    setAdditionLogs(prev => [
-      ...prev,
-      {
-          level: "category",
-          ID: newCID
-      }
-    ])
+
+    additions.push({
+      level: "category",
+      ID: newCID
+    })
   }
 
-  function removeCategory(CID: number) {
+  function removeCategory(CID: number) { //! Needs to remove any changes from the 'changes' list
     for (let item of json.filter((category) => category.CID === CID)[0].items) {
-      if (additionLogs.filter((log) => log.level === "item" && log.ID === item.IID).length == 0) {
-        props.deletions.push({level: "item", ID: item.IID})
+      if (additions.filter((addition) => addition.level === "item" && addition.ID === item.IID).length == 0) {
+        deletions.push({level: "item", ID: item.IID})
       } else {
-        setAdditionLogs((prev) => prev.filter((log) => !(log.level === "item" && log.ID === item.IID)))
+        additions.filter((addition) => !(addition.level === "item" && addition.ID === item.IID))
       }
     }
-    props.setCategories(prev => 
+    props.setCatalogData(prev => 
       prev.filter((category) => category.CID !== CID)
     )
-    if (additionLogs.filter((log) => log.level === "category" && log.ID === CID).length == 0) {
-      props.deletions.push({level: "category", ID: CID})
+    if (additions.filter((addition) => addition.level === "category" && addition.ID === CID).length == 0) {
+      deletions.push({level: "category", ID: CID})
     } else {
-      setAdditionLogs((prev) => prev.filter((log) => !(log.level === "category" && log.ID === CID)))
+      additions.filter((addition) => !(addition.level === "category" && addition.ID === CID))
     }
   }
 
   function addItem(CID: number) {
-    let newIID = Math.max(...props.categoriesJSON.map((category) => Math.max(...category.items.map((item) => item.IID))), 0) + 1
-    props.setCategories(prev => 
+    let newIID = Math.max(...props.catalogData.map((category) => Math.max(...category.items.map((item) => item.IID))), 0) + 1
+    props.setCatalogData(prev => 
       prev.map((category) => category.CID === CID ? 
         {...category, items: [...category.items,
           {
@@ -67,17 +58,15 @@ export default function CategoriesTable(props: {categoriesJSON: jsonFormat[], se
         : category
       )
     )
-    setAdditionLogs(prev => [
-      ...prev,
-      {
-          level: "item",
-          ID: newIID
-      }
-    ])
+
+    additions.push({
+      level: "item",
+      ID: newIID
+    })
   }
 
-  function removeItem(CID: number, IID: number) {
-    props.setCategories(prev => 
+  function removeItem(CID: number, IID: number) { //! Needs to remove any changes from the 'changes' list
+    props.setCatalogData(prev => 
       prev.map((category) => category.CID === CID ? 
         {
           ...category,
@@ -86,14 +75,13 @@ export default function CategoriesTable(props: {categoriesJSON: jsonFormat[], se
         : category
       )
     )
-    if (additionLogs.filter((log) => log.level === "item" && log.ID === IID).length == 0) {
-      props.deletions.push({level: "item", ID: IID})
+    if (additions.filter((log) => log.level === "item" && log.ID === IID).length == 0) {
+      deletions.push({level: "item", ID: IID})
     } else {
-      setAdditionLogs((prev) => prev.filter((log) => !(log.level === "item" && log.ID === IID)))
+      additions.filter((log) => !(log.level === "item" && log.ID === IID))
     }
   }
 
-  
   // const input = document.getElementById("low,1");
 
   // if (input !== null) {
@@ -102,7 +90,7 @@ export default function CategoriesTable(props: {categoriesJSON: jsonFormat[], se
 
   // function InputChange(event: Event) {
   // const input = event.target as HTMLInputElement;
-  
+
   // function InputChange(event) {
   //   input.textContent = e.target.value;
   // }
@@ -115,9 +103,9 @@ export default function CategoriesTable(props: {categoriesJSON: jsonFormat[], se
     console.log(`${eventID} | ${column} | ${ID} | ${value}`)
     
     let alreadyLogged = false
-    for (let i = 0; i < changeLogs.length; i++) {
-      if (changeLogs[i].column === column && changeLogs[i].ID === ID) {
-        setChangeLogs((prev) => prev.map((change) => 
+    for (let i = 0; i < changes.length; i++) {
+      if (changes[i].column === column && changes[i].ID === ID) {
+        changes.map((change) => 
           change.column === column && change.ID ===ID ?
           {
             column: column,
@@ -125,21 +113,22 @@ export default function CategoriesTable(props: {categoriesJSON: jsonFormat[], se
             value: value
           }
           : change
-        ))
+        )
         alreadyLogged = true
+        break
       }
     }
     if (!alreadyLogged) {
-      setChangeLogs((prev) => [...prev, {
+      changes.push({
           column: column,
           ID: ID,
           value: value
         }
-      ])
+      )
     }
 
     if (column === "category") {
-      props.setCategories((prev) => prev.map((category) =>
+      props.setCatalogData((prev) => prev.map((category) =>
         category.CID === ID ?
         {
           name: value,
@@ -156,7 +145,7 @@ export default function CategoriesTable(props: {categoriesJSON: jsonFormat[], se
           numberValue = 0
         }
       }
-      props.setCategories((prev) => prev.map((category) =>
+      props.setCatalogData((prev) => prev.map((category) =>
         ({
           name: category.name,
           CID: category.CID,

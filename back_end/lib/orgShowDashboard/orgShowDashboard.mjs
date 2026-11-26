@@ -37,7 +37,7 @@ export const handler = async () => {
   
   try {
     const donationCenters = await basicAggregationOutline("SELECT COUNT(*) AS len FROM donation_centers")
-    const donated_items = await basicAggregationOutline("SELECT COUNT(*) AS len FROM donated_items")
+    const donatedItems = await basicAggregationOutline("SELECT COUNT(*) AS len FROM donated_items")
     const totalInventoryValue = await basicAggregationOutline("SELECT SUM(value) AS total FROM donated_items")
 
     const categories = await basicAggregationOutline("SELECT COUNT(*) AS len FROM categories")
@@ -47,8 +47,8 @@ export const handler = async () => {
 
     result = {
       numDonationCenters: donationCenters.length,
-      numItems: donated_items.length,
-      avgItemsPerDonationCenter: donationCenters.length == 0 ? 0 : donated_items.length / donationCenters.length,
+      numItems: donatedItems.length,
+      avgItemsPerDonationCenter: donationCenters.length == 0 ? 0 : donatedItems.length / donationCenters.length,
       totalInventoryValue: totalInventoryValue,
       avgInventoryValuePerDonationCenter: donationCenters.length == 0 ? 0 : totalInventoryValue / donationCenters.length,
 

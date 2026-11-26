@@ -77,10 +77,11 @@ let test_input: jsonFormat[] = [
   }
 ]
 
-export default function Home() {  const [catalogData, setCatalogData] = React.useState<jsonFormat[]>([])
+export default function Home() {
+  const [catalogData, setCatalogData] = React.useState<jsonFormat[]>([])
   
   async function openPage(): Promise<jsonFormat[]> {
-    const response = await awsInstance.get("orgShowDashboard");
+    const response = await awsInstance.get("catalogItems");
     return response.data;
   }
   
@@ -98,6 +99,6 @@ export default function Home() {  const [catalogData, setCatalogData] = React.us
       <button className={styles.button} style={{position: "absolute", top: "100px", right: "10px", zIndex: 0}}>Upload Items</button>
       <h1 style={{marginTop: 0, marginBottom: "0px"}}>Categories and Items</h1>
       <p style={{marginTop: 0, marginBottom: "30px"}}>(Not Currently Connected to the Back End)</p>
-      <CategoriesTable categoriesJSON={test_input}></CategoriesTable>
+      <CategoriesTable categoriesJSON={catalogData}></CategoriesTable>
     </div>
 )}

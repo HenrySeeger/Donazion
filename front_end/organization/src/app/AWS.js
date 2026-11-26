@@ -84,7 +84,7 @@ mockAwsInstance.onGet("/listDonationCenters").reply(200, [
   },
 ])
 
-mockAwsInstance.onGet("/getCatalog").reply(200, [
+mockAwsInstance.onGet("/catalogItems").reply(200, [
   {
     name : "Household Goods",
     CID : 1,

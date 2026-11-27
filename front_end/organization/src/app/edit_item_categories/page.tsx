@@ -22,7 +22,7 @@ export interface addDelFormat {
 }
 
 export interface changesFormat {
-  column: string,
+  column: string, // "category", "name", "low", "high"
   ID: number,
   value: string | number
 }
@@ -90,9 +90,12 @@ let test_input: jsonFormat[] = [
 
 export default function Home() {
   const [catalogData, setCatalogData] = React.useState<jsonFormat[]>([])
-  let additions: addDelFormat[] = [] //! Change these to be React states
-  let deletions: addDelFormat[] = []
-  let changes: changesFormat[] = []
+  const [additions, setAdditions] = React.useState<addDelFormat[]>([])
+  const [deletions, setDeletions] = React.useState<addDelFormat[]>([])
+  const [changes, setChanges] = React.useState<changesFormat[]>([])
+  // let additions: addDelFormat[] = [] //! Change these to be React states
+  // let deletions: addDelFormat[] = []
+  // let changes: changesFormat[] = []
   
   async function openPage(): Promise<jsonFormat[]> {
     const response = await awsInstance.get("catalogItems");
@@ -111,9 +114,9 @@ export default function Home() {
       setCatalogData(await openPage())
     }
     loadData()
-    additions = []
-    deletions = []
-    changes = []
+    setAdditions([])
+    setDeletions([])
+    setChanges([])
   }
 
   return (
@@ -129,6 +132,6 @@ export default function Home() {
       <h1 style={{marginTop: "20px"}}>Categories and Items</h1>
       <button onClick={() => console.log(additions, deletions, changes, catalogData)}>Click Here</button>
       <p style={{marginBottom: "30px"}}>(Not Currently Connected to the Back End)</p>
-      <CategoriesTable catalogData={catalogData} setCatalogData={setCatalogData} additions={additions} deletions={deletions} changes={changes}></CategoriesTable>
+      <CategoriesTable catalogData={catalogData} setCatalogData={setCatalogData} additions={additions} setAdditions={setAdditions} deletions={deletions} setDeletions={setDeletions} changes={changes} setChanges={setChanges}></CategoriesTable>
     </div>
 )}

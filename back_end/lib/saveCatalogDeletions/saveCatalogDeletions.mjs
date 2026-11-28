@@ -44,7 +44,7 @@ export const handler = async (event) => {
   
   try {
     for (let element of event.deletions) {
-      deleteElements(element)
+      await deleteElements(element)
     }
     result = "Successfully deleted the designated categories and items and reassigned the relevant donated items."
     code = 200

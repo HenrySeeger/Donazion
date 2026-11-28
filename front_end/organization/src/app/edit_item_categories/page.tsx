@@ -107,7 +107,24 @@ export default function Home() {
   }, [])
 
   function saveClick() {
+    // Creates a list of the ID numbers of categories and items that already existed
+    let changedElements: {[key: string] : number | string}[] = changes
+    .filter((change) => (additions.filter((addition) => addition.ID == change.ID)).length == 0)
+    .map((change) => ({ID : change.ID, level : change.column == "category" ? "category" : "item"}))
+
+    // Lambda function calls
     awsInstance.post("saveCatalogDeletions", {"deletions" : deletions})
+    awsInstance.post("saveCatalogAdditions", {"additions" : additions, "catalogData" : catalogData})
+    awsInstance.post("saveCatalogChanges", {"changes" : changedElements, "catalogData" : catalogData})
+    
+    // Reset tracking variables
+    async function loadData() {
+      setCatalogData(await openPage())
+    }
+    loadData()
+    setAdditions([])
+    setDeletions([])
+    setChanges([])
   }
 
   function clickCancel() {

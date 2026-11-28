@@ -1,5 +1,5 @@
 {
-  "name" : "editCategoryItem",
+  "name" : "removeWishlistItem",
   "version" : "1.0.0",
 
   "dependencies" : {

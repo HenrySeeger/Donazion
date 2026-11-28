@@ -57,11 +57,10 @@ export class BackEndStack extends cdk.Stack {
     const loginOrganizationResource = donazionResource.addResource('loginOrganization')
     const changePasswordResource = donazionResource.addResource('changePassword')
     const orgShowDashboardResource = donazionResource.addResource('orgShowDashboard')
-    const addCategoryResource = donazionResource.addResource('addCategory')
-    const removeCategoryResource = donazionResource.addResource('removeCategory')
+    const saveCatalogDeletionsResource = donazionResource.addResource('saveCatalogDeletions')
+    const saveCatalogAdditionsResource = donazionResource.addResource('saveCatalogAdditions')
+    const saveCatalogChangesResource = donazionResource.addResource('saveCatalogChanges')
     const uploadCategoryItemsResource = donazionResource.addResource('uploadCategoryItems')
-    const removeCategoryItemResource = donazionResource.addResource('removeCategoryItem')
-    const editCategoryItemResource = donazionResource.addResource('editCategoryItem')
     const listDonationCentersResource = donazionResource.addResource('listDonationCenters') // Also for donor
 
     // Donation Center
@@ -250,10 +249,10 @@ export class BackEndStack extends cdk.Stack {
     })
     orgShowDashboardResource.addMethod('GET', new apigw.LambdaIntegration(orgShowDashboard_fn, integration_parameters), response_parameters)
 
-    const addCategory_fn = new lambdaNodejs.NodejsFunction(this, 'addCategoryFunction', {
+    const saveCatalogDeletions_fn = new lambdaNodejs.NodejsFunction(this, 'saveCatalogDeletionsFunction', {
       runtime: lambda.Runtime.NODEJS_22_X,
-      handler: 'addCategory.handler',
-      code: lambda.Code.fromAsset(path.join(__dirname, 'addCategory')),
+      handler: 'saveCatalogDeletions.handler',
+      code: lambda.Code.fromAsset(path.join(__dirname, 'saveCatalogDeletions')),
       vpc: vpc,
       environment: {
           RDS_USER: process.env.RDS_USER!,
@@ -264,12 +263,12 @@ export class BackEndStack extends cdk.Stack {
       securityGroups: [securityGroup],
       timeout: Duration.seconds(3),
     })
-    addCategoryResource.addMethod('POST', new apigw.LambdaIntegration(addCategory_fn, integration_parameters), response_parameters)
+    saveCatalogDeletionsResource.addMethod('POST', new apigw.LambdaIntegration(saveCatalogDeletions_fn, integration_parameters), response_parameters)
 
-    const removeCategory_fn = new lambdaNodejs.NodejsFunction(this, 'removeCategoryFunction', {
+    const saveCatalogAdditions_fn = new lambdaNodejs.NodejsFunction(this, 'saveCatalogAdditionsFunction', {
       runtime: lambda.Runtime.NODEJS_22_X,
-      handler: 'removeCategory.handler',
-      code: lambda.Code.fromAsset(path.join(__dirname, 'removeCategory')),
+      handler: 'saveCatalogAdditions.handler',
+      code: lambda.Code.fromAsset(path.join(__dirname, 'saveCatalogAdditions')),
       vpc: vpc,
       environment: {
           RDS_USER: process.env.RDS_USER!,
@@ -280,7 +279,23 @@ export class BackEndStack extends cdk.Stack {
       securityGroups: [securityGroup],
       timeout: Duration.seconds(3),
     })
-    removeCategoryResource.addMethod('POST', new apigw.LambdaIntegration(removeCategory_fn, integration_parameters), response_parameters)
+    saveCatalogAdditionsResource.addMethod('POST', new apigw.LambdaIntegration(saveCatalogAdditions_fn, integration_parameters), response_parameters)
+
+    const saveCatalogChanges_fn = new lambdaNodejs.NodejsFunction(this, 'saveCatalogChangesFunction', {
+      runtime: lambda.Runtime.NODEJS_22_X,
+      handler: 'saveCatalogChanges.handler',
+      code: lambda.Code.fromAsset(path.join(__dirname, 'saveCatalogChanges')),
+      vpc: vpc,
+      environment: {
+          RDS_USER: process.env.RDS_USER!,
+          RDS_PASSWORD: process.env.RDS_PASSWORD!,
+          RDS_DATABASE: process.env.RDS_DATABASE!,
+          RDS_HOST: process.env.RDS_HOST!
+        },
+      securityGroups: [securityGroup],
+      timeout: Duration.seconds(3),
+    })
+    saveCatalogChangesResource.addMethod('POST', new apigw.LambdaIntegration(saveCatalogChanges_fn, integration_parameters), response_parameters)
 
     const uploadCategoryItems_fn = new lambdaNodejs.NodejsFunction(this, 'uploadCategoryItemsFunction', {
       runtime: lambda.Runtime.NODEJS_22_X,
@@ -297,38 +312,6 @@ export class BackEndStack extends cdk.Stack {
       timeout: Duration.seconds(3),
     })
     uploadCategoryItemsResource.addMethod('POST', new apigw.LambdaIntegration(uploadCategoryItems_fn, integration_parameters), response_parameters)
-
-    const removeCategoryItem_fn = new lambdaNodejs.NodejsFunction(this, 'removeCategoryItemFunction', {
-      runtime: lambda.Runtime.NODEJS_22_X,
-      handler: 'removeCategoryItem.handler',
-      code: lambda.Code.fromAsset(path.join(__dirname, 'removeCategoryItem')),
-      vpc: vpc,
-      environment: {
-          RDS_USER: process.env.RDS_USER!,
-          RDS_PASSWORD: process.env.RDS_PASSWORD!,
-          RDS_DATABASE: process.env.RDS_DATABASE!,
-          RDS_HOST: process.env.RDS_HOST!
-        },
-      securityGroups: [securityGroup],
-      timeout: Duration.seconds(3),
-    })
-    removeCategoryItemResource.addMethod('POST', new apigw.LambdaIntegration(removeCategoryItem_fn, integration_parameters), response_parameters)
-
-    const editCategoryItem_fn = new lambdaNodejs.NodejsFunction(this, 'editCategoryItemFunction', {
-      runtime: lambda.Runtime.NODEJS_22_X,
-      handler: 'editCategoryItem.handler',
-      code: lambda.Code.fromAsset(path.join(__dirname, 'editCategoryItem')),
-      vpc: vpc,
-      environment: {
-          RDS_USER: process.env.RDS_USER!,
-          RDS_PASSWORD: process.env.RDS_PASSWORD!,
-          RDS_DATABASE: process.env.RDS_DATABASE!,
-          RDS_HOST: process.env.RDS_HOST!
-        },
-      securityGroups: [securityGroup],
-      timeout: Duration.seconds(3),
-    })
-    editCategoryItemResource.addMethod('POST', new apigw.LambdaIntegration(editCategoryItem_fn, integration_parameters), response_parameters)
 
     const listDonationCenters_fn = new lambdaNodejs.NodejsFunction(this, 'listDonationCentersFunction', {
       runtime: lambda.Runtime.NODEJS_22_X,

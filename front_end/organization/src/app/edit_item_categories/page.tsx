@@ -90,12 +90,9 @@ let test_input: jsonFormat[] = [
 
 export default function Home() {
   const [catalogData, setCatalogData] = React.useState<jsonFormat[]>([])
-  const [additions, setAdditions] = React.useState<addDelFormat[]>([])
   const [deletions, setDeletions] = React.useState<addDelFormat[]>([])
+  const [additions, setAdditions] = React.useState<addDelFormat[]>([])
   const [changes, setChanges] = React.useState<changesFormat[]>([])
-  // let additions: addDelFormat[] = [] //! Change these to be React states
-  // let deletions: addDelFormat[] = []
-  // let changes: changesFormat[] = []
   
   async function openPage(): Promise<jsonFormat[]> {
     const response = await awsInstance.get("catalogItems");
@@ -108,6 +105,10 @@ export default function Home() {
     }
     loadData()
   }, [])
+
+  function saveClick() {
+    awsInstance.post("saveCatalogDeletions", {"deletions" : deletions})
+  }
 
   function clickCancel() {
     async function loadData() {

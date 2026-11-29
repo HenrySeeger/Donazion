@@ -121,6 +121,10 @@ export default function CategoriesTable(props: {catalogData: jsonFormat[], setCa
     let value: string = event.target.value
     console.log(`${eventID} | ${level} | ${ID}`)
 
+    if ((level == "low" || level == "high") && parseFloat(value) < 0) {
+      return
+    }
+
     let alreadyLogged = false
     for (let change of changes) {
       if (change.level === level && change.ID === ID) {
@@ -128,7 +132,6 @@ export default function CategoriesTable(props: {catalogData: jsonFormat[], setCa
         break
       }
     }
-
     if (!alreadyLogged) {
       props.setChanges((changes) => [
         ...changes,
@@ -150,13 +153,7 @@ export default function CategoriesTable(props: {catalogData: jsonFormat[], setCa
         : category
       ))
     } else {
-      let numberValue: number
-      if (level !== "name") {
-        numberValue = parseFloat(value)
-        if (isNaN(numberValue)) {
-          numberValue = 0
-        }
-      }
+      let numericValue = parseFloat(parseFloat(value).toFixed(2))
       props.setCatalogData((prev) => prev.map((category) =>
         ({
           name: category.name,
@@ -166,8 +163,8 @@ export default function CategoriesTable(props: {catalogData: jsonFormat[], setCa
             {
               IID: ID,
               name: level === "name" ? value : item.name,
-              low: level === "low" ? numberValue : item.low,
-              high: level === "high" ? numberValue : item.high
+              low: level === "low" ? numericValue : item.low,
+              high: level === "high" ? numericValue : item.high
             }
             : item
           )
@@ -191,7 +188,7 @@ function SingleCategoryTable(props: {category: jsonFormat, InputChange: (event: 
     <div style={{marginBottom: "0px", paddingBottom: "0px"}}>
       <div style={{display: "flex", flexDirection: "row"}}>
         <input style={{marginRight: "20px"}} value={props.category.name} id={"category," + CID} onChange={props.InputChange}></input>
-        <button className={`${styles.button} ${styles.small_button}`} onClick={() => props.removeCategory(CID)} style={{marginRight: "10px", fontWeight: "bold", height: "22px", width: "22px", borderRadius: "100%"}}>X</button>{CID}
+        <button className={`${styles.button} ${styles.small_button}`} onClick={() => props.removeCategory(CID)} style={{marginRight: "10px", fontWeight: "bold", height: "22px", width: "22px", borderRadius: "100%"}}>X</button>
       </div>
       <table>
         <thead>
@@ -204,9 +201,9 @@ function SingleCategoryTable(props: {category: jsonFormat, InputChange: (event: 
         <tbody>
           {items.map((item: jsonFormat["items"][0]) => <tr key={item.IID}>
             <td key={"name: " + item.IID}><input style={{margin: "0px", width: "150px"}} id={"name," + item.IID} value={item.name} onChange={props.InputChange}></input></td>
-            <td key={"low: " + item.IID + 0.1}>$ <input style={{margin: "0px", width: "70px"}} id={"low," + item.IID} value={item.low} onChange={props.InputChange}></input></td>
-            <td key={"high: " + item.IID + 0.2} style={{paddingRight: "0px"}}>$ <input style={{margin: "0px", width: "70px"}} id={"high," + item.IID} value={item.high} onChange={props.InputChange}></input></td>
-            <td key={"button: " + item.IID} style={{paddingLeft: "0px"}}><button className={`${styles.button} ${styles.small_button}`} onClick={() => props.removeItem(CID, item.IID)} style={{marginRight: "10px", fontWeight: "bold", height: "22px", width: "22px", borderRadius: "100%"}}>X</button>{item.IID}</td>
+            <td key={"low: " + item.IID + 0.1}>$ <input type="number" style={{margin: "0px", width: "70px"}} id={"low," + item.IID} value={item.low} onChange={props.InputChange}></input></td>
+            <td key={"high: " + item.IID + 0.2} style={{paddingRight: "0px"}}>$ <input type="number" style={{margin: "0px", width: "70px"}} id={"high," + item.IID} value={item.high} onChange={props.InputChange}></input></td>
+            <td key={"button: " + item.IID} style={{paddingLeft: "0px"}}><button className={`${styles.button} ${styles.small_button}`} onClick={() => props.removeItem(CID, item.IID)} style={{marginRight: "10px", fontWeight: "bold", height: "22px", width: "22px", borderRadius: "100%"}}>X</button></td>
           </tr>)}
           <tr><td style={{paddingLeft: "0px"}}><button className={`${styles.button} ${styles.small_button}`} onClick={() => props.addItem(CID)} style={{marginLeft: "5px", fontWeight: "bold"}}>Add Item</button></td></tr>
         </tbody>

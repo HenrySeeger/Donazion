@@ -7,8 +7,6 @@ var pool = mysql.createPool({
     database: process.env.RDS_DATABASE
 })
 
-// let query = "INSERT INTO categoryItems (list column headers) VALUES (CID, IID, name, low, high), (next entry values), etc"  the values should be entered in the orderof the columns
-
 const addCategories = (categoriesQuery) => {
   return new Promise((resolve, reject) => {
     pool.query(`INSERT INTO categories VALUES ${categoriesQuery}`, (error, rows) => {

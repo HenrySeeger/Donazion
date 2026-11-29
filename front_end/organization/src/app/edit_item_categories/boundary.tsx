@@ -1,12 +1,12 @@
 import React from "react";
 import styles from "../page.module.css"
-import { jsonFormat, addDelFormat, changesFormat } from "./page";
+import { jsonFormat, trackingFormat } from "./page";
 
-export default function CategoriesTable(props: {catalogData: jsonFormat[], setCatalogData: React.Dispatch<React.SetStateAction<jsonFormat[]>>, additions: addDelFormat[], setAdditions: React.Dispatch<React.SetStateAction<addDelFormat[]>>, deletions: addDelFormat[], setDeletions: React.Dispatch<React.SetStateAction<addDelFormat[]>>, changes: changesFormat[], setChanges: React.Dispatch<React.SetStateAction<changesFormat[]>>}) {
+export default function CategoriesTable(props: {catalogData: jsonFormat[], setCatalogData: React.Dispatch<React.SetStateAction<jsonFormat[]>>, additions: trackingFormat[], setAdditions: React.Dispatch<React.SetStateAction<trackingFormat[]>>, deletions: trackingFormat[], setDeletions: React.Dispatch<React.SetStateAction<trackingFormat[]>>, changes: trackingFormat[], setChanges: React.Dispatch<React.SetStateAction<trackingFormat[]>>}) {
   let json: jsonFormat[] = props.catalogData
-  let additions: addDelFormat[] = props.additions
-  let deletions: addDelFormat[] = props.deletions
-  let changes: changesFormat[] = props.changes
+  let additions: trackingFormat[] = props.additions
+  let deletions: trackingFormat[] = props.deletions
+  let changes: trackingFormat[] = props.changes
 
   function addCategory() {
     let newCID: number = Math.max(...json.map((category) => category.CID), 0) + 1
@@ -41,10 +41,10 @@ export default function CategoriesTable(props: {catalogData: jsonFormat[], setCa
       } else {
         props.setAdditions((additions) => additions.filter((addition) => !(addition.level === "item" && addition.ID === item.IID)))
       }
-      props.setChanges((changes) => changes.filter((change) => !(change.column != "category" && change.ID == item.IID)))
+      props.setChanges((changes) => changes.filter((change) => !(change.level != "category" && change.ID == item.IID)))
     }
 
-    props.setChanges((changes) => changes.filter((change) => !(change.column == "category" && change.ID == CID)))
+    props.setChanges((changes) => changes.filter((change) => !(change.level == "category" && change.ID == CID)))
 
     props.setCatalogData(prev => 
       prev.filter((category) => category.CID !== CID)
@@ -111,59 +111,35 @@ export default function CategoriesTable(props: {catalogData: jsonFormat[], setCa
       props.setAdditions((additions) => additions.filter((addition) => !(addition.level === "item" && addition.ID === IID)))
     }
 
-    props.setChanges((changes) => changes.filter((change) => !(change.column != "category" && change.ID == IID)))
+    props.setChanges((changes) => changes.filter((change) => !(change.level != "category" && change.ID == IID)))
   }
-
-  // const input = document.getElementById("low,1");
-
-  // if (input !== null) {
-  //   input.addEventListener("change", InputChange)
-  // }
-
-  // function InputChange(event: Event) {
-  // const input = event.target as HTMLInputElement;
-
-  // function InputChange(event) {
-  //   input.textContent = e.target.value;
-  // }
 
   function InputChange(event: React.ChangeEvent<HTMLInputElement>) {
     let eventID: string = event.target.id
-    let column: string = eventID.substring(0, eventID.indexOf(","))
     let ID: number = parseFloat(eventID.substring(eventID.indexOf(",") + 1, eventID.length))
+    let level: string = eventID.substring(0, eventID.indexOf(","))
     let value: string = event.target.value
-    console.log(`${eventID} | ${column} | ${ID} | ${value}`)
-    
+    console.log(`${eventID} | ${level} | ${ID}`)
+
     let alreadyLogged = false
-    for (let i = 0; i < changes.length; i++) {
-      if (changes[i].column === column && changes[i].ID === ID) {
-        props.setChanges((changes) => 
-          changes.map((change) => 
-            change.column === column && change.ID ===ID ?
-            {
-              column: column,
-              ID: ID,
-              value: value
-            }
-            : change
-          )
-        )
+    for (let change of changes) {
+      if (change.level === level && change.ID === ID) {
         alreadyLogged = true
         break
       }
     }
+
     if (!alreadyLogged) {
       props.setChanges((changes) => [
         ...changes,
         {
-          column: column,
-          ID: ID,
-          value: value
+          level: level == "category" ? "category" : "item",
+          ID: ID
         }
-      ])
+      ]) 
     }
 
-    if (column === "category") {
+    if (level === "category") {
       props.setCatalogData((prev) => prev.map((category) =>
         category.CID === ID ?
         {
@@ -175,7 +151,7 @@ export default function CategoriesTable(props: {catalogData: jsonFormat[], setCa
       ))
     } else {
       let numberValue: number
-      if (column !== "name") {
+      if (level !== "name") {
         numberValue = parseFloat(value)
         if (isNaN(numberValue)) {
           numberValue = 0
@@ -189,9 +165,9 @@ export default function CategoriesTable(props: {catalogData: jsonFormat[], setCa
             item.IID === ID ?
             {
               IID: ID,
-              name: column === "name" ? value : item.name,
-              low: column === "low" ? numberValue : item.low,
-              high: column === "high" ? numberValue : item.high
+              name: level === "name" ? value : item.name,
+              low: level === "low" ? numberValue : item.low,
+              high: level === "high" ? numberValue : item.high
             }
             : item
           )

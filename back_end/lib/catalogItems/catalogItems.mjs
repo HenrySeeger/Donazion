@@ -7,16 +7,56 @@ var pool = mysql.createPool({
     database: process.env.RDS_DATABASE
 })
 
-export const handler = async (event) => {
+const getCategories = () => {
+  return new Promise((resolve, reject) => {
+    const query = `SELECT * FROM categories`
+    pool.query(query, (error, rows) => {
+      if (error) {
+        reject(new Error(error))
+      } else {
+        resolve(rows || [])
+      }
+    })
+  })
+}
+
+const getCategoryItems = () => {
+  return new Promise((resolve, reject) => {
+    const query = `SELECT * FROM category_items`
+    pool.query(query, (error, rows) => {
+      if (error) {
+        reject(new Error(error))
+      } else {
+        resolve(rows || [])
+      }
+    })
+  })
+}
+
+export const handler = async () => {
   let result
   let code
   
   try {
-    
-    result = ""
-    code = 200 // Can also produce a 400
+    const categories = await getCategories()
+    const items = await getCategoryItems()
+
+    result = categories.map((category) => ({
+      CID: category.CID,
+      name: category.name,
+      items: items
+        .filter((item) => item.CID === category.CID)
+        .map((item) => ({
+          IID: item.IID,
+          name: item.name,
+          low: item.low,
+          high: item.high
+        }))
+    }))
+
+    code = 200
   } catch (error) {
-    result = error // May want to include additional text around the given error message
+    result = error
     code = 400
   }
 

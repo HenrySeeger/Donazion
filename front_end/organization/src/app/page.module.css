@@ -52,10 +52,10 @@
 
 .button {
   background-color: #ddd5cb;
-  border-top:solid 3px rgb(235, 233, 230);
-  border-right:solid 3px rgb(179, 167, 153);
-  border-bottom:solid 3px rgb(179, 167, 153);
-  border-left:solid 3px rgb(235, 233, 230);
+  border-top: solid 3px rgb(235, 233, 230);
+  border-right: solid 3px rgb(179, 167, 153);
+  border-bottom: solid 3px rgb(179, 167, 153);
+  border-left: solid 3px rgb(235, 233, 230);
   padding-top: 2.5px;
   padding-right: 4px;
   padding-bottom: 2.5px;
@@ -182,10 +182,10 @@
   
   .button:disabled {
     background-color: #818181;
-    border-top: solid 2px #9d9d9d;
-    border-right: solid 2px #4a4a4a;
-    border-bottom: solid 2px #5a5a5a;
-    border-left: solid 2px #acacac;
+    border-top: solid 3px #9d9d9d;
+    border-right: solid 3px #4a4a4a;
+    border-bottom: solid 3px #5a5a5a;
+    border-left: solid 3px #acacac;
     color: #b3b3b3
   }
 }

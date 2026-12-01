@@ -1,23 +1,16 @@
 import React from "react";
 import styles from "../page.module.css"
-import { jsonFormat, deletionsFormat } from "./page";
+import { jsonFormat, trackingFormat } from "./page";
 
-interface changesFormat {
-  column: string,
-  ID: number,
-  value: string | number
-}
-
-export default function CategoriesTable(props: {categoriesJSON: jsonFormat[], setCategories:  React.Dispatch<React.SetStateAction<jsonFormat[]>>, deletions: deletionsFormat[]}) {
-  let json: jsonFormat[] = props.categoriesJSON
-  let aL: deletionsFormat[] = []
-  const [additionLogs, setAdditionLogs] = React.useState(aL)
-  let cL: changesFormat[] = []
-  const [changeLogs, setChangeLogs] = React.useState(cL)
+export default function CategoriesTable(props: {catalogData: jsonFormat[], setCatalogData: React.Dispatch<React.SetStateAction<jsonFormat[]>>, additions: trackingFormat[], setAdditions: React.Dispatch<React.SetStateAction<trackingFormat[]>>, deletions: trackingFormat[], setDeletions: React.Dispatch<React.SetStateAction<trackingFormat[]>>, changes: trackingFormat[], setChanges: React.Dispatch<React.SetStateAction<trackingFormat[]>>}) {
+  let json: jsonFormat[] = props.catalogData
+  let additions: trackingFormat[] = props.additions
+  let deletions: trackingFormat[] = props.deletions
+  let changes: trackingFormat[] = props.changes
 
   function addCategory() {
     let newCID: number = Math.max(...json.map((category) => category.CID), 0) + 1
-    props.setCategories(prev => [
+    props.setCatalogData(prev => [
       ...prev,
       {
           name: "",
@@ -25,36 +18,54 @@ export default function CategoriesTable(props: {categoriesJSON: jsonFormat[], se
           items: []
       }
     ])
-    setAdditionLogs(prev => [
+
+    props.setAdditions(prev => [
       ...prev,
       {
-          level: "category",
-          ID: newCID
+        level: "category",
+        ID: newCID
       }
     ])
   }
 
   function removeCategory(CID: number) {
     for (let item of json.filter((category) => category.CID === CID)[0].items) {
-      if (additionLogs.filter((log) => log.level === "item" && log.ID === item.IID).length == 0) {
-        props.deletions.push({level: "item", ID: item.IID})
+      if (additions.filter((addition) => addition.level === "item" && addition.ID === item.IID).length == 0) {
+        props.setDeletions((deletions) => [
+          ...deletions,
+          {
+            level: "item",
+            ID: item.IID
+          }
+        ])
       } else {
-        setAdditionLogs((prev) => prev.filter((log) => !(log.level === "item" && log.ID === item.IID)))
+        props.setAdditions((additions) => additions.filter((addition) => !(addition.level === "item" && addition.ID === item.IID)))
       }
+      props.setChanges((changes) => changes.filter((change) => !(change.level != "category" && change.ID == item.IID)))
     }
-    props.setCategories(prev => 
+
+    props.setChanges((changes) => changes.filter((change) => !(change.level == "category" && change.ID == CID)))
+
+    props.setCatalogData(prev => 
       prev.filter((category) => category.CID !== CID)
     )
-    if (additionLogs.filter((log) => log.level === "category" && log.ID === CID).length == 0) {
-      props.deletions.push({level: "category", ID: CID})
+
+    if (additions.filter((addition) => addition.level === "category" && addition.ID === CID).length == 0) {
+      props.setDeletions((deletions) => [
+        ...deletions,
+        {
+          level: "category",
+          ID: CID
+        }
+      ])
     } else {
-      setAdditionLogs((prev) => prev.filter((log) => !(log.level === "category" && log.ID === CID)))
+      props.setAdditions((additions) => additions.filter((addition) => !(addition.level === "category" && addition.ID === CID)))
     }
   }
 
   function addItem(CID: number) {
-    let newIID = Math.max(...props.categoriesJSON.map((category) => Math.max(...category.items.map((item) => item.IID))), 0) + 1
-    props.setCategories(prev => 
+    let newIID = Math.max(...props.catalogData.map((category) => Math.max(...category.items.map((item) => item.IID))), 0) + 1
+    props.setCatalogData(prev => 
       prev.map((category) => category.CID === CID ? 
         {...category, items: [...category.items,
           {
@@ -67,17 +78,18 @@ export default function CategoriesTable(props: {categoriesJSON: jsonFormat[], se
         : category
       )
     )
-    setAdditionLogs(prev => [
-      ...prev,
+
+    props.setAdditions((additions) => [
+      ...additions,
       {
-          level: "item",
-          ID: newIID
+        level: "item",
+        ID: newIID
       }
     ])
   }
 
   function removeItem(CID: number, IID: number) {
-    props.setCategories(prev => 
+    props.setCatalogData(prev => 
       prev.map((category) => category.CID === CID ? 
         {
           ...category,
@@ -86,60 +98,52 @@ export default function CategoriesTable(props: {categoriesJSON: jsonFormat[], se
         : category
       )
     )
-    if (additionLogs.filter((log) => log.level === "item" && log.ID === IID).length == 0) {
-      props.deletions.push({level: "item", ID: IID})
+
+    if (additions.filter((additions) => additions.level === "item" && additions.ID === IID).length == 0) {
+      props.setDeletions((deletions) => [
+        ...deletions,
+        {
+          level: "item",
+          ID: IID
+        }
+      ])
     } else {
-      setAdditionLogs((prev) => prev.filter((log) => !(log.level === "item" && log.ID === IID)))
+      props.setAdditions((additions) => additions.filter((addition) => !(addition.level === "item" && addition.ID === IID)))
     }
+
+    props.setChanges((changes) => changes.filter((change) => !(change.level != "category" && change.ID == IID)))
   }
-
-  
-  // const input = document.getElementById("low,1");
-
-  // if (input !== null) {
-  //   input.addEventListener("change", InputChange)
-  // }
-
-  // function InputChange(event: Event) {
-  // const input = event.target as HTMLInputElement;
-  
-  // function InputChange(event) {
-  //   input.textContent = e.target.value;
-  // }
 
   function InputChange(event: React.ChangeEvent<HTMLInputElement>) {
     let eventID: string = event.target.id
-    let column: string = eventID.substring(0, eventID.indexOf(","))
     let ID: number = parseFloat(eventID.substring(eventID.indexOf(",") + 1, eventID.length))
+    let level: string = eventID.substring(0, eventID.indexOf(","))
     let value: string = event.target.value
-    console.log(`${eventID} | ${column} | ${ID} | ${value}`)
-    
+    console.log(`${eventID} | ${level} | ${ID}`)
+
+    if ((level == "low" || level == "high") && (parseFloat(value) < 0 || isNaN(parseFloat(value)))) {
+      value = "0"
+    }
+
     let alreadyLogged = false
-    for (let i = 0; i < changeLogs.length; i++) {
-      if (changeLogs[i].column === column && changeLogs[i].ID === ID) {
-        setChangeLogs((prev) => prev.map((change) => 
-          change.column === column && change.ID ===ID ?
-          {
-            column: column,
-            ID: ID,
-            value: value
-          }
-          : change
-        ))
+    for (let change of changes) {
+      if (change.level === level && change.ID === ID) {
         alreadyLogged = true
+        break
       }
     }
     if (!alreadyLogged) {
-      setChangeLogs((prev) => [...prev, {
-          column: column,
-          ID: ID,
-          value: value
+      props.setChanges((changes) => [
+        ...changes,
+        {
+          level: level == "category" ? "category" : "item",
+          ID: ID
         }
-      ])
+      ]) 
     }
 
-    if (column === "category") {
-      props.setCategories((prev) => prev.map((category) =>
+    if (level === "category") {
+      props.setCatalogData((prev) => prev.map((category) =>
         category.CID === ID ?
         {
           name: value,
@@ -149,14 +153,8 @@ export default function CategoriesTable(props: {categoriesJSON: jsonFormat[], se
         : category
       ))
     } else {
-      let numberValue: number
-      if (column !== "name") {
-        numberValue = parseFloat(value)
-        if (isNaN(numberValue)) {
-          numberValue = 0
-        }
-      }
-      props.setCategories((prev) => prev.map((category) =>
+      let numericValue = parseFloat(parseFloat(value).toFixed(2))
+      props.setCatalogData((prev) => prev.map((category) =>
         ({
           name: category.name,
           CID: category.CID,
@@ -164,9 +162,9 @@ export default function CategoriesTable(props: {categoriesJSON: jsonFormat[], se
             item.IID === ID ?
             {
               IID: ID,
-              name: column === "name" ? value : item.name,
-              low: column === "low" ? numberValue : item.low,
-              high: column === "high" ? numberValue : item.high
+              name: level === "name" ? value : item.name,
+              low: level === "low" ? numericValue : item.low,
+              high: level === "high" ? numericValue : item.high
             }
             : item
           )
@@ -190,7 +188,7 @@ function SingleCategoryTable(props: {category: jsonFormat, InputChange: (event: 
     <div style={{marginBottom: "0px", paddingBottom: "0px"}}>
       <div style={{display: "flex", flexDirection: "row"}}>
         <input style={{marginRight: "20px"}} value={props.category.name} id={"category," + CID} onChange={props.InputChange}></input>
-        <button className={`${styles.button} ${styles.small_button}`} onClick={() => props.removeCategory(CID)} style={{marginRight: "10px", fontWeight: "bold", height: "22px", width: "22px", borderRadius: "100%"}}>X</button>{CID}
+        <button className={`${styles.button} ${styles.small_button}`} onClick={() => props.removeCategory(CID)} style={{marginRight: "10px", fontWeight: "bold", height: "22px", width: "22px", borderRadius: "100%"}}>X</button>
       </div>
       <table>
         <thead>
@@ -203,9 +201,9 @@ function SingleCategoryTable(props: {category: jsonFormat, InputChange: (event: 
         <tbody>
           {items.map((item: jsonFormat["items"][0]) => <tr key={item.IID}>
             <td key={"name: " + item.IID}><input style={{margin: "0px", width: "150px"}} id={"name," + item.IID} value={item.name} onChange={props.InputChange}></input></td>
-            <td key={"low: " + item.IID + 0.1}>$ <input style={{margin: "0px", width: "70px"}} id={"low," + item.IID} value={item.low} onChange={props.InputChange}></input></td>
-            <td key={"high: " + item.IID + 0.2} style={{paddingRight: "0px"}}>$ <input style={{margin: "0px", width: "70px"}} id={"high," + item.IID} value={item.high} onChange={props.InputChange}></input></td>
-            <td key={"button: " + item.IID} style={{paddingLeft: "0px"}}><button className={`${styles.button} ${styles.small_button}`} onClick={() => props.removeItem(CID, item.IID)} style={{marginRight: "10px", fontWeight: "bold", height: "22px", width: "22px", borderRadius: "100%"}}>X</button>{item.IID}</td>
+            <td key={"low: " + item.IID + 0.1}>$ <input type="number" style={{margin: "0px", width: "70px"}} id={"low," + item.IID} value={item.low} onChange={props.InputChange}></input></td>
+            <td key={"high: " + item.IID + 0.2} style={{paddingRight: "0px"}}>$ <input type="number" style={{margin: "0px", width: "70px"}} id={"high," + item.IID} value={item.high} onChange={props.InputChange}></input></td>
+            <td key={"button: " + item.IID} style={{paddingLeft: "0px"}}><button className={`${styles.button} ${styles.small_button}`} onClick={() => props.removeItem(CID, item.IID)} style={{marginRight: "10px", fontWeight: "bold", height: "22px", width: "22px", borderRadius: "100%"}}>X</button></td>
           </tr>)}
           <tr><td style={{paddingLeft: "0px"}}><button className={`${styles.button} ${styles.small_button}`} onClick={() => props.addItem(CID)} style={{marginLeft: "5px", fontWeight: "bold"}}>Add Item</button></td></tr>
         </tbody>

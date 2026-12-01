@@ -4,6 +4,7 @@ import styles from "../page.module.css";
 import Nav from "../page_navigation";
 import CategoriesTable from "./boundary";
 import Link from 'next/link';
+import { awsInstance } from '../AWS';
 
 export interface jsonFormat {
   name: string;
@@ -48,7 +49,7 @@ let test_input: jsonFormat[] = [
           high : 93
         },
         {
-          IID : 4,
+          IID : 6,
           name : "Gas Stove",
           low : 52,
           high : 130
@@ -61,13 +62,13 @@ let test_input: jsonFormat[] = [
     items : 
       [
         {
-          IID : 5,
+          IID : 4,
           name : "Chest",
           low : 26.0,
           high : 99.0
         },
         {
-          IID : 6,
+          IID : 5,
           name : "Coffee Table",
           low : 16.0,
           high : 67.0
@@ -77,6 +78,20 @@ let test_input: jsonFormat[] = [
 ]
 
 export default function Home() {
+  const [catalogData, setCatalogData] = React.useState<jsonFormat[]>([])
+  
+  async function openPage(): Promise<jsonFormat[]> {
+    const response = await awsInstance.get("catalogItems");
+    return response.data;
+  }
+  
+  React.useEffect(() => {
+    async function loadData() {
+      setCatalogData(await openPage())
+    }
+    loadData()
+  }, [])
+
   return (
     <div className={styles.page}>
       <Nav current_page="item categories"/>
@@ -84,6 +99,6 @@ export default function Home() {
       <button className={styles.button} style={{position: "absolute", top: "100px", right: "10px", zIndex: 0}}>Upload Items</button>
       <h1 style={{marginTop: 0, marginBottom: "0px"}}>Categories and Items</h1>
       <p style={{marginTop: 0, marginBottom: "30px"}}>(Not Currently Connected to the Back End)</p>
-      <CategoriesTable categoriesJSON={test_input}></CategoriesTable>
+      <CategoriesTable categoriesJSON={catalogData}></CategoriesTable>
     </div>
 )}

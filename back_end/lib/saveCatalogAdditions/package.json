@@ -1,5 +1,5 @@
 {
-  "name" : "removeCategory",
+  "name" : "saveCatalogAdditions",
   "version" : "1.0.0",
 
   "dependencies" : {

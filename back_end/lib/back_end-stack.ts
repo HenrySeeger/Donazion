@@ -52,11 +52,10 @@ export class BackEndStack extends cdk.Stack {
     const loginOrganizationResource = donazionResource.addResource('loginOrganization')
     const changePasswordResource = donazionResource.addResource('changePassword')
     const orgShowDashboardResource = donazionResource.addResource('orgShowDashboard')
-    const addCategoryResource = donazionResource.addResource('addCategory')
-    const removeCategoryResource = donazionResource.addResource('removeCategory')
+    const saveCatalogDeletionsResource = donazionResource.addResource('saveCatalogDeletions')
+    const saveCatalogAdditionsResource = donazionResource.addResource('saveCatalogAdditions')
+    const saveCatalogChangesResource = donazionResource.addResource('saveCatalogChanges')
     const uploadCategoryItemsResource = donazionResource.addResource('uploadCategoryItems')
-    const removeCategoryItemResource = donazionResource.addResource('removeCategoryItem')
-    const editCategoryItemResource = donazionResource.addResource('editCategoryItem')
     const listDonationCentersResource = donazionResource.addResource('listDonationCenters') // Also for donor
 
     // Donation Center
@@ -277,10 +276,10 @@ export class BackEndStack extends cdk.Stack {
     	}
 	}), response_parameters)
 
-    const addCategory_fn = new lambdaNodejs.NodejsFunction(this, 'addCategoryFunction', {
+    const saveCatalogDeletions_fn = new lambdaNodejs.NodejsFunction(this, 'saveCatalogDeletionsFunction', {
       runtime: lambda.Runtime.NODEJS_22_X,
-      handler: 'addCategory.handler',
-      code: lambda.Code.fromAsset(path.join(__dirname, '..', 'lambda-assets', 'preserved', 'addCategoryFunction644B2020.zip')),
+      handler: 'saveCatalogDeletions.handler',
+      code: lambda.Code.fromAsset(path.join(__dirname, 'saveCatalogDeletions')),
       vpc: vpc,
 
       securityGroups: [securityGroup],
@@ -294,7 +293,7 @@ export class BackEndStack extends cdk.Stack {
             DB_CA_PATH: '/var/task/certs/global-bundle.pem',
         },
     })
-    addCategory_fn.addToRolePolicy(new iam.PolicyStatement({
+    saveCatalogDeletions_fn.addToRolePolicy(new iam.PolicyStatement({
         actions: ['ssm:GetParameter'],
         resources: [
             'arn:aws:ssm:us-east-2:971805627045:parameter/donazion/prod/DB_PASSWORD',
@@ -302,12 +301,12 @@ export class BackEndStack extends cdk.Stack {
         ]
     }));
 
-    addCategoryResource.addMethod('POST', new apigw.LambdaIntegration(addCategory_fn, integration_parameters), response_parameters)
+    saveCatalogDeletionsResource.addMethod('POST', new apigw.LambdaIntegration(saveCatalogDeletions_fn, integration_parameters), response_parameters)
 
-    const removeCategory_fn = new lambdaNodejs.NodejsFunction(this, 'removeCategoryFunction', {
+    const saveCatalogAdditions_fn = new lambdaNodejs.NodejsFunction(this, 'saveCatalogAdditionsFunction', {
       runtime: lambda.Runtime.NODEJS_22_X,
-      handler: 'removeCategory.handler',
-      code: lambda.Code.fromAsset(path.join(__dirname, '..', 'lambda-assets', 'preserved', 'removeCategoryFunction78C65F0F.zip')),
+      handler: 'saveCatalogAdditions.handler',
+      code: lambda.Code.fromAsset(path.join(__dirname, 'saveCatalogAdditions')),
       vpc: vpc,
 
       securityGroups: [securityGroup],
@@ -321,7 +320,7 @@ export class BackEndStack extends cdk.Stack {
             DB_CA_PATH: '/var/task/certs/global-bundle.pem',
         },
     })
-    removeCategory_fn.addToRolePolicy(new iam.PolicyStatement({
+    saveCatalogAdditions_fn.addToRolePolicy(new iam.PolicyStatement({
         actions: ['ssm:GetParameter'],
         resources: [
             'arn:aws:ssm:us-east-2:971805627045:parameter/donazion/prod/DB_PASSWORD',
@@ -329,73 +328,63 @@ export class BackEndStack extends cdk.Stack {
         ]
     }));
 
-    removeCategoryResource.addMethod('POST', new apigw.LambdaIntegration(removeCategory_fn, integration_parameters), response_parameters)
+    saveCatalogAdditionsResource.addMethod('POST', new apigw.LambdaIntegration(saveCatalogAdditions_fn, integration_parameters), response_parameters)
+
+    const saveCatalogChanges_fn = new lambdaNodejs.NodejsFunction(this, 'saveCatalogChangesFunction', {
+      runtime: lambda.Runtime.NODEJS_22_X,
+      handler: 'saveCatalogChanges.handler',
+      code: lambda.Code.fromAsset(path.join(__dirname, 'saveCatalogChanges')),
+      vpc: vpc,
+
+      securityGroups: [securityGroup],
+        timeout: Duration.seconds(25),
+        memorySize: 256,
+        environment: {
+            DB_HOST: process.env.DB_HOST!,
+            DB_PORT: process.env.DB_PORT!,
+            DB_USER: process.env.DB_USER!,
+            DB_NAME: process.env.DB_NAME!,
+            DB_CA_PATH: '/var/task/certs/global-bundle.pem',
+        },
+    })
+
+    saveCatalogChanges_fn.addToRolePolicy(new iam.PolicyStatement({
+        actions: ['ssm:GetParameter'],
+        resources: [
+            'arn:aws:ssm:us-east-2:971805627045:parameter/donazion/prod/DB_PASSWORD',
+            'arn:aws:ssm:us-east-2:971805627045:parameter/donazion/prod/JWT_SECRET'
+        ]
+    }));
+
+    saveCatalogChangesResource.addMethod('POST', new apigw.LambdaIntegration(saveCatalogChanges_fn, integration_parameters), response_parameters)
 
     const uploadCategoryItems_fn = new lambdaNodejs.NodejsFunction(this, 'uploadCategoryItemsFunction', {
       runtime: lambda.Runtime.NODEJS_22_X,
       handler: 'uploadCategoryItems.handler',
-      code: lambda.Code.fromAsset(path.join(__dirname, '..', 'lambda-assets', 'preserved', 'uploadCategoryItemsFunction6240E45F.zip')),
+      code: lambda.Code.fromAsset(path.join(__dirname, 'uploadCategoryItems')),
       vpc: vpc,
 
       securityGroups: [securityGroup],
-        timeout: Duration.seconds(3),
-        memorySize: 128,
+        timeout: Duration.seconds(25),
+        memorySize: 256,
+        environment: {
+            DB_HOST: process.env.DB_HOST!,
+            DB_PORT: process.env.DB_PORT!,
+            DB_USER: process.env.DB_USER!,
+            DB_NAME: process.env.DB_NAME!,
+            DB_CA_PATH: '/var/task/certs/global-bundle.pem',
+        },
     })
+
+    uploadCategoryItems_fn.addToRolePolicy(new iam.PolicyStatement({
+        actions: ['ssm:GetParameter'],
+        resources: [
+            'arn:aws:ssm:us-east-2:971805627045:parameter/donazion/prod/DB_PASSWORD',
+            'arn:aws:ssm:us-east-2:971805627045:parameter/donazion/prod/JWT_SECRET'
+        ]
+    }));
+
     uploadCategoryItemsResource.addMethod('POST', new apigw.LambdaIntegration(uploadCategoryItems_fn, integration_parameters), response_parameters)
-
-    const removeCategoryItem_fn = new lambdaNodejs.NodejsFunction(this, 'removeCategoryItemFunction', {
-      runtime: lambda.Runtime.NODEJS_22_X,
-      handler: 'removeCategoryItem.handler',
-      code: lambda.Code.fromAsset(path.join(__dirname, '..', 'lambda-assets', 'preserved', 'removeCategoryItemFunction35B27EC2.zip')),
-      vpc: vpc,
-
-      securityGroups: [securityGroup],
-        timeout: Duration.seconds(25),
-        memorySize: 256,
-        environment: {
-            DB_HOST: process.env.DB_HOST!,
-            DB_PORT: process.env.DB_PORT!,
-            DB_USER: process.env.DB_USER!,
-            DB_NAME: process.env.DB_NAME!,
-            DB_CA_PATH: '/var/task/certs/global-bundle.pem',
-        },
-    })
-    removeCategoryItem_fn.addToRolePolicy(new iam.PolicyStatement({
-        actions: ['ssm:GetParameter'],
-        resources: [
-            'arn:aws:ssm:us-east-2:971805627045:parameter/donazion/prod/DB_PASSWORD',
-            'arn:aws:ssm:us-east-2:971805627045:parameter/donazion/prod/JWT_SECRET'
-        ]
-    }));
-
-    removeCategoryItemResource.addMethod('POST', new apigw.LambdaIntegration(removeCategoryItem_fn, integration_parameters), response_parameters)
-
-    const editCategoryItem_fn = new lambdaNodejs.NodejsFunction(this, 'editCategoryItemFunction', {
-      runtime: lambda.Runtime.NODEJS_22_X,
-      handler: 'editCategoryItem.handler',
-      code: lambda.Code.fromAsset(path.join(__dirname, '..', 'lambda-assets', 'preserved', 'editCategoryItemFunction13153CA6.zip')),
-      vpc: vpc,
-
-      securityGroups: [securityGroup],
-        timeout: Duration.seconds(25),
-        memorySize: 256,
-        environment: {
-            DB_HOST: process.env.DB_HOST!,
-            DB_PORT: process.env.DB_PORT!,
-            DB_USER: process.env.DB_USER!,
-            DB_NAME: process.env.DB_NAME!,
-            DB_CA_PATH: '/var/task/certs/global-bundle.pem',
-        },
-    })
-    editCategoryItem_fn.addToRolePolicy(new iam.PolicyStatement({
-        actions: ['ssm:GetParameter'],
-        resources: [
-            'arn:aws:ssm:us-east-2:971805627045:parameter/donazion/prod/DB_PASSWORD',
-            'arn:aws:ssm:us-east-2:971805627045:parameter/donazion/prod/JWT_SECRET'
-        ]
-    }));
-
-    editCategoryItemResource.addMethod('POST', new apigw.LambdaIntegration(editCategoryItem_fn, integration_parameters), response_parameters)
 
     const listDonationCenters_fn = new lambdaNodejs.NodejsFunction(this, 	'listDonationCentersFunction', {
     	runtime: lambda.Runtime.NODEJS_22_X,

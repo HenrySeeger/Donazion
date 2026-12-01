@@ -121,8 +121,8 @@ export default function CategoriesTable(props: {catalogData: jsonFormat[], setCa
     let value: string = event.target.value
     console.log(`${eventID} | ${level} | ${ID}`)
 
-    if ((level == "low" || level == "high") && parseFloat(value) < 0) {
-      return
+    if ((level == "low" || level == "high") && (parseFloat(value) < 0 || isNaN(parseFloat(value)))) {
+      value = "0"
     }
 
     let alreadyLogged = false

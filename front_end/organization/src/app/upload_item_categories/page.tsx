@@ -31,6 +31,7 @@ export default function Home() {
   const [catalogData, setCatalogData] = React.useState<catalogFormat[]>([])
   const [file, setFile] = React.useState<File | null>(null);
   const [disableUpload, setDisableUpload] = React.useState<boolean>(true)
+  const [fileStatus, setFileStatus] = React.useState<string>("")
   
   async function openPage(): Promise<catalogFormat[]> {
     const response = await awsInstance.get("catalogItems");
@@ -97,7 +98,9 @@ export default function Home() {
         throw new Error(`Unsupported file type: ${localFile.type}`)
       }
 
+      console.log(fileStatus)
       setDisableUpload(verifyFileFormat(data))
+      console.log(fileStatus)
       
     } catch (error) {
       console.error("Error processing file:", error)
@@ -120,6 +123,7 @@ export default function Home() {
 
       let categoryNames: string[] = catalogData.map((category) => category.name)
       let nextCID: number = Math.max(...catalogData.map((category) => category.CID), 0) + 1
+      let categoryCIDByName = Object.fromEntries(catalogData.map((category) => [category.name, category.CID]))
 
       let itemNames: string[] = catalogData.flatMap((category) => category.items.map((item) => item.name))
       let nextIID: number = Math.max(...catalogData.flatMap((category) => category.items.map((item) => item.IID)), 0) + 1
@@ -131,20 +135,76 @@ export default function Home() {
       for (let entry of data) { //! Remember to update the catalogData as well
         if (!categoryNames.includes(entry.category)) {
           additions.unshift({level: "category", ID: nextCID})
+          setCatalogData(prev => [
+            ...prev,
+            {
+                name: entry.category,
+                CID: nextCID,
+                items: []
+            }
+          ])
+          categoryCIDByName = {...categoryCIDByName, [entry.category] : nextCID}
           nextCID++
+          
           additions.push({level: "item", ID: nextIID})
+          setCatalogData(prev => 
+            prev.map((category) => category.CID === categoryCIDByName[entry.category] ? 
+              {...category, items: [...category.items,
+                {
+                  IID: nextIID,
+                  name: entry.name,
+                  low: entry.low_value,
+                  high: entry.high_value
+                }]
+              }
+              : category
+            )
+          )
           nextIID++
           break
         } else if (itemNames.filter((itemName) => entry.name == itemName).length == 0) {
           additions.push({level: "item", ID: nextIID})
+          setCatalogData(prev => 
+            prev.map((category) => category.CID === categoryCIDByName[entry.category] ? 
+              {...category, items: [...category.items,
+                {
+                  IID: nextIID,
+                  name: entry.name,
+                  low: entry.low_value,
+                  high: entry.high_value
+                }]
+              }
+              : category
+            )
+          )
           nextIID++
         } else {
           additions.push({level: "item", ID: itemIIDByName[entry.name]})
+          setCatalogData((prev) => prev.map((category) =>
+            ({
+              name: category.name,
+              CID: category.CID,
+              items: category.items.map((item) =>
+                item.IID === itemIIDByName[entry.name] ?
+                {
+                  IID: itemIIDByName[entry.name],
+                  name: entry.name,
+                  low: entry.low_value,
+                  high: entry.high_value
+                }
+                : item
+              )
+            })
+          ))
         }
       }
+
+      console.log(catalogData)
+      console.log(additions)
+      console.log(changes)
       
-      awsInstance.post("saveCatalogAdditions", {"additions" : additions, "catalogData" : catalogData})
-      awsInstance.post("saveCatalogChanges", {"changes" : changes, "catalogData" : catalogData})
+      // awsInstance.post("saveCatalogAdditions", {"additions" : additions, "catalogData" : catalogData})
+      // awsInstance.post("saveCatalogChanges", {"changes" : changes, "catalogData" : catalogData})
 
       setFile(null)
       setDisableUpload(true)
@@ -190,19 +250,65 @@ export default function Home() {
     })
   }
 
-  //! Verify no duplicate items (by name)
-  //! Items that already exist must be under the correct category
-  //! No low or high values may be <= 0
-  //! All low values must be <= their high values
   function verifyFileFormat(file: jsonFormat[]): boolean {
     console.log(file)
-    for (let row of file) {
-      if (typeof row.category != "string" || typeof row.name != "string" || typeof row.low_value != "number" || typeof row.high_value != "number") {
-        console.log(true)
+
+    let catalogItemNames = catalogData.flatMap((category) => category.items.map((item) => item.name))
+    let catalogItemCategoryMap = Object.fromEntries(catalogData.flatMap((category) => category.items.map((item) => [item.name, category.name])))
+    console.log(0)
+    console.log(0.1)
+    console.log(0.2)
+    console.log(0.3)
+    for (let item of file) {
+      console.log(0.1)
+
+      // Verify the format of the passed file
+      if (typeof item.category != "string" || typeof item.name != "string" || typeof item.low_value != "number" || typeof item.high_value != "number") {
+        setFileStatus("The given file must follow the format outlined below.")
         return true
       }
+
+      // Verify that existing items being updated are correctly categorized
+      if (catalogItemNames.includes(item.name) && item.category != catalogItemCategoryMap[item.name]) {
+        setFileStatus(`The item '${item.name}' should be categorized under '${catalogItemCategoryMap[item.name]}', not '${item.category}'.`)
+        return true
+      }
+
+      // Verify that all low values are > 0
+      if (item.low_value <= 0) {
+        setFileStatus(`${item.name}'s low_value must be greater than 0.`)
+      }
+
+      // Verify that all high values are > 0
+      if (item.high_value <= 0) {
+        setFileStatus(`${item.name}'s high_value must be greater than 0.`)
+      }
+
+      // Verify that all low values are less than or equal to their respective high values
+      if (item.low_value <= item.high_value) {
+        setFileStatus(`${item.name}'s low_value must be less than or equal to its high value.`)
+      }
     }
-    console.log(false)
+console.log(1)
+    // Verify that there are no duplicate item names
+    let passedNames: string[] = file.map((item) => item.name)
+    console.log(2)
+    for (let i = 0; i < passedNames.length - 1; i++) {
+      console.log(`passedNames: ${passedNames}`)
+      console.log(3)
+      break
+      for (let j = i + 1; i < passedNames.length; j++) {
+        console.log(3.1)
+        if (passedNames[i] == passedNames[j]) {
+          console.log(`3.5: ${passedNames[i]}, ${passedNames[j]}`)
+          setFileStatus("The given file cannot have more than one instance of the same item.")
+          return true
+        }
+        console.log(3.2)
+      }
+    }
+console.log(4)
+    setFileStatus("")
     return false
   }
 

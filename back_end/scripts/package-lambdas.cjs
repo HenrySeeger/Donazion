@@ -12,7 +12,8 @@ const functions = [
     'listDonationCenters',
     'registerDonationCenter',
     'loginDonationCenter',
-    'mapDonationCenters'
+    'mapDonationCenters',
+    'removeDonationCenter'
 ];
 
 async function main() {

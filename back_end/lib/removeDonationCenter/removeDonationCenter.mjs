@@ -1,30 +1,60 @@
-import mysql from 'mysql2'
-
-var pool = mysql.createPool({
-    host: 	process.env.RDS_HOST,
-    user: 	process.env.RDS_USER,
-    password: process.env.RDS_PASSWORD,
-    database: process.env.RDS_DATABASE
-})
+import { getSecret } from "./secrets.mjs"
+import { createHmac } from "node:crypto"
+import { pool } from "./connection.mjs"
+import jwt from "jsonwebtoken"
 
 export const handler = async (event) => {
-  let result
-  let code
-  
+  const loginRequired = {
+    statusCode: 400,
+    body: JSON.stringify({
+      error: "Log in with an active donation center account"
+    })
+  }
+
+  const authorization =
+
+    event.headers?.authorization ?? event.headers?.Authorization
+  const token = /^Bearer\s+(\S+)$/i.exec(authorization ?? "")?.[1]
+
+  if (!token) return loginRequired
+
   try {
     
-    result = ""
-    code = 200 // Can also produce a 400
-  } catch (error) {
-    result = error // May want to include additional text around the given error message
-    code = 400
-  }
+    const audience = "donazion:donation-center"
 
-  const response = {
-    statusCode: code,
-    body: JSON.stringify(result)
-  }
+    const secret = createHmac("sha256", await getSecret("/donazion/prod/JWT_SECRET"))
+      .update(audience)
+      .digest("hex")
 
-  pool.end()
-  return response
-} 
+    let claims
+    try {
+      claims = jwt.verify(token, secret, { algorithms: ["HS256"], audience})
+    } catch {
+      return loginRequired
+    }
+
+    if (typeof claims.sub !== "string" || !claims.sub) return loginRequired
+
+    const [result] = await pool.execute(
+      `UPDATE donation_centers
+      SET is_active = 0
+      Where username = ? and is_active = 1`,
+      [claims.sub]
+    )
+
+    if (result.affectedRows !== 1) return loginRequired
+
+    return {
+      status: 200,
+      body: JSON.stringify({
+        active: false,
+        message: "Donation center registration reactivated"
+      })
+    }
+  } catch {
+    return {
+      statusCode:500,
+      body: JSON.stringify({error: "Could not remove donation center"})
+    }
+  }
+}

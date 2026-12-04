@@ -1,4 +1,4 @@
-[
+﻿[
     {
         "LogicalId":  "LambdaDefaultFunctionA40B1763",
         "FunctionName":  "BackEndStack-LambdaDefaultFunctionA40B1763-eUr7kLLC7E9d",
@@ -8,28 +8,12 @@
         "S3Key":  "donazion/preserved-lambdas/12bcba6990f75e03ea3d71286b22dd94d0d672dfe75722537c5dc9273ead1315/LambdaDefaultFunctionA40B1763.zip"
     },
     {
-        "LogicalId":  "addCategoryFunction644B2020",
-        "FunctionName":  "BackEndStack-addCategoryFunction644B2020-ndRY6iiOkLd6",
-        "Handler":  "addCategory.handler",
-        "CodeSha256":  "LpiUh7WOy4jummTw24A5xYlrXtXdC3s9qij+RVgnHZs=",
-        "File":  "addCategoryFunction644B2020.zip",
-        "S3Key":  "donazion/preserved-lambdas/2e989487b58ecb88ee9a64f0db8039c5896b5ed5dd0b7b3daa28fe4558271d9b/addCategoryFunction644B2020.zip"
-    },
-    {
         "LogicalId":  "addWishlistItemFunctionF2F5AECE",
         "FunctionName":  "BackEndStack-addWishlistItemFunctionF2F5AECE-DXzEBnjsIMm2",
         "Handler":  "addWishlistItem.handler",
         "CodeSha256":  "UdVo+Eh5zPSpCT9lOTSOmDYqbo3wwXYj6gm6UWFxVSE=",
         "File":  "addWishlistItemFunctionF2F5AECE.zip",
         "S3Key":  "donazion/preserved-lambdas/51d568f84879ccf4a9093f6539348e98362a6e8df0c17623ea09ba5161715521/addWishlistItemFunctionF2F5AECE.zip"
-    },
-    {
-        "LogicalId":  "catalogItemsFunction6B2A5818",
-        "FunctionName":  "BackEndStack-catalogItemsFunction6B2A5818-bumnkaFAiYjR",
-        "Handler":  "listCategoryItems.handler",
-        "CodeSha256":  "nu2eWMG2nrDFOebEqILx4GlE2PHqF1MNzmcNTFNz2qU=",
-        "File":  "catalogItemsFunction6B2A5818.zip",
-        "S3Key":  "donazion/preserved-lambdas/9eed9e58c1b69eb0c539e6c4a882f1e06944d8f1ea17530dce670d4c5373daa5/catalogItemsFunction6B2A5818.zip"
     },
     {
         "LogicalId":  "completeBoxDonationFunction24E5FEAD",
@@ -48,14 +32,6 @@
         "S3Key":  "donazion/preserved-lambdas/93ae1d8ec43ada61bfc47de7b907c4c389e4e3b6a1983f26ef626dcc74e550ab/dcShowDashboardFunction640DEE57.zip"
     },
     {
-        "LogicalId":  "editCategoryItemFunction13153CA6",
-        "FunctionName":  "BackEndStack-editCategoryItemFunction13153CA6-lfCjq6RlUKH9",
-        "Handler":  "editCategoryItem.handler",
-        "CodeSha256":  "mfzdnguu4BLrRCmGslAHcjqz7TgE2fUUhdj6zswMx7U=",
-        "File":  "editCategoryItemFunction13153CA6.zip",
-        "S3Key":  "donazion/preserved-lambdas/99fcdd9e0baee012eb442986b25007723ab3ed3804d9f51485d8facecc0cc7b5/editCategoryItemFunction13153CA6.zip"
-    },
-    {
         "LogicalId":  "listInventoryFunctionCE9D9001",
         "FunctionName":  "BackEndStack-listInventoryFunctionCE9D9001-Q5AEvDWcY3eL",
         "Handler":  "listInventory.handler",
@@ -70,22 +46,6 @@
         "CodeSha256":  "dzRp+HWsuWVQbXX9DWwHCpG5X/HKWwOc+c2XKU+uQr8=",
         "File":  "prepareBoxFunctionD1FDEAD4.zip",
         "S3Key":  "donazion/preserved-lambdas/773469f875acb965506d75fd0d6c070a91b95ff1ca5b039cf9cd97294fae42bf/prepareBoxFunctionD1FDEAD4.zip"
-    },
-    {
-        "LogicalId":  "removeCategoryFunction78C65F0F",
-        "FunctionName":  "BackEndStack-removeCategoryFunction78C65F0F-meORdQAg6x5V",
-        "Handler":  "removeCategory.handler",
-        "CodeSha256":  "vPl0bL8sChk5KnZysnYjQcAePCngH/PxWgeNIhOYviQ=",
-        "File":  "removeCategoryFunction78C65F0F.zip",
-        "S3Key":  "donazion/preserved-lambdas/bcf9746cbf2c0a19392a7672b2762341c01e3c29e01ff3f15a078d221398be24/removeCategoryFunction78C65F0F.zip"
-    },
-    {
-        "LogicalId":  "removeCategoryItemFunction35B27EC2",
-        "FunctionName":  "BackEndStack-removeCategoryItemFunction35B27EC2-d6hLpCe7VFAz",
-        "Handler":  "removeCategoryItem.handler",
-        "CodeSha256":  "cm4HPwmPbwt925aTC3PplJn55fqejs23Ml5bzbokaTI=",
-        "File":  "removeCategoryItemFunction35B27EC2.zip",
-        "S3Key":  "donazion/preserved-lambdas/726e073f098f6f0b7ddb96930b73e99499f9e5fa9e8ecdb7325e5bcdba246932/removeCategoryItemFunction35B27EC2.zip"
     },
     {
         "LogicalId":  "removeDonationCenterFunction5BA7F2FE",

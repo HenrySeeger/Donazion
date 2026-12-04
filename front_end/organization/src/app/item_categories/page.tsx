@@ -96,7 +96,7 @@ export default function Home() {
     <div className={styles.page}>
       <Nav current_page="item categories"/>
       <Link href="/edit_item_categories" className={styles.button} style={{position: "absolute", top: "60px", right: "10px", zIndex: 0}}>Edit Categories and Items</Link>
-      <button className={styles.button} style={{position: "absolute", top: "100px", right: "10px", zIndex: 0}}>Upload Items</button>
+      <Link href="/upload_item_categories" className={styles.button} style={{position: "absolute", top: "100px", right: "10px", zIndex: 0}}>Upload Items</Link>
       <h1 style={{marginTop: 0, marginBottom: "0px"}}>Categories and Items</h1>
       <p style={{marginTop: 0, marginBottom: "30px"}}>(Not Currently Connected to the Back End)</p>
       <CategoriesTable categoriesJSON={catalogData}></CategoriesTable>

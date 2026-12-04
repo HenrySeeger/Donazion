@@ -105,8 +105,7 @@ export default function Home() {
       {disableSaveButton() ? <button className={styles.button} onClick={saveClick} disabled={disableSaveButton()} style={{position: "fixed", top: "60px", right: "10px", zIndex: 0}}>Save Changes</button> :
                <Link href="/item_categories" className={styles.button} style={{position: "fixed", top: "60px", right: "10px", zIndex: 0}}>Save Changes</Link>}
       <Link href="/item_categories" className={styles.button} style={{position: "fixed", top: "100px", right: "10px", zIndex: 0}}>Cancel</Link>
-      <h1 style={{marginTop: "20px"}}>Categories and Items</h1>
-      <p style={{marginBottom: "30px"}}>(Not Currently Connected to the Back End)</p>
+      <h1 style={{marginTop: "20px", marginBottom: "30px"}}>Edit Categories and Items</h1>
       <CategoriesTable catalogData={catalogData} setCatalogData={setCatalogData} additions={additions} setAdditions={setAdditions} deletions={deletions} setDeletions={setDeletions} changes={changes} setChanges={setChanges}></CategoriesTable>
     </div>
 )}

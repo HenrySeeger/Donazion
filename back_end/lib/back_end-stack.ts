@@ -55,7 +55,6 @@ export class BackEndStack extends cdk.Stack {
     const saveCatalogDeletionsResource = donazionResource.addResource('saveCatalogDeletions')
     const saveCatalogAdditionsResource = donazionResource.addResource('saveCatalogAdditions')
     const saveCatalogChangesResource = donazionResource.addResource('saveCatalogChanges')
-    const uploadCategoryItemsResource = donazionResource.addResource('uploadCategoryItems')
     const listDonationCentersResource = donazionResource.addResource('listDonationCenters') // Also for donor
 
     // Donation Center
@@ -357,34 +356,6 @@ export class BackEndStack extends cdk.Stack {
     }));
 
     saveCatalogChangesResource.addMethod('POST', new apigw.LambdaIntegration(saveCatalogChanges_fn, integration_parameters), response_parameters)
-
-    const uploadCategoryItems_fn = new lambdaNodejs.NodejsFunction(this, 'uploadCategoryItemsFunction', {
-      runtime: lambda.Runtime.NODEJS_22_X,
-      handler: 'uploadCategoryItems.handler',
-      code: lambda.Code.fromAsset(path.join(__dirname, 'uploadCategoryItems')),
-      vpc: vpc,
-
-      securityGroups: [securityGroup],
-        timeout: Duration.seconds(25),
-        memorySize: 256,
-        environment: {
-            DB_HOST: process.env.DB_HOST!,
-            DB_PORT: process.env.DB_PORT!,
-            DB_USER: process.env.DB_USER!,
-            DB_NAME: process.env.DB_NAME!,
-            DB_CA_PATH: '/var/task/certs/global-bundle.pem',
-        },
-    })
-
-    uploadCategoryItems_fn.addToRolePolicy(new iam.PolicyStatement({
-        actions: ['ssm:GetParameter'],
-        resources: [
-            'arn:aws:ssm:us-east-2:971805627045:parameter/donazion/prod/DB_PASSWORD',
-            'arn:aws:ssm:us-east-2:971805627045:parameter/donazion/prod/JWT_SECRET'
-        ]
-    }));
-
-    uploadCategoryItemsResource.addMethod('POST', new apigw.LambdaIntegration(uploadCategoryItems_fn, integration_parameters), response_parameters)
 
     const listDonationCenters_fn = new lambdaNodejs.NodejsFunction(this, 	'listDonationCentersFunction', {
     	runtime: lambda.Runtime.NODEJS_22_X,

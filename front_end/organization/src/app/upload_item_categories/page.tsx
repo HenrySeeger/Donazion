@@ -45,39 +45,6 @@ export default function Home() {
     loadData()
   }, [])
   
-  function disableSaveButton() : boolean {
-    for (let i = 0; i < catalogData.length - 1; i++) {
-      for (let j = i + 1; j < catalogData.length; j++) {
-        // Disable if two categories share the same name or if a category name is an empty string
-        if (catalogData[i].name == catalogData[j].name || catalogData[i].name == "") {
-          return true
-        }
-      }
-    }
-    
-    let itemsList = []
-    for (let items of catalogData.map((category) => ([...category.items]))) {
-      for (let item of items) {
-        itemsList.push(item)
-      }
-    }
-    
-    for (let i = 0; i < itemsList.length - 1; i++) {
-      // Disable if the low or high value is 0, or if the low value is greater than the high value
-      let currentItem = itemsList[i]
-      if (currentItem.low == 0 || currentItem.high == 0 || currentItem.low > currentItem.high) {
-        return true
-      }
-      for (let j = i + 1; j < itemsList.length; j++) {
-        // Disable if two items share the same name or if an item name is an empty string
-        if (currentItem.name == itemsList[j].name || currentItem.name == "") {
-          return true
-        }
-      }
-    }
-    return false
-  }
-  
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>): Promise<void> {
     let localFile
     if (e.target.files && e.target.files.length > 0) {
@@ -98,9 +65,7 @@ export default function Home() {
         throw new Error(`Unsupported file type: ${localFile.type}`)
       }
 
-      console.log(fileStatus)
       setDisableUpload(verifyFileFormat(data))
-      console.log(fileStatus)
       
     } catch (error) {
       console.error("Error processing file:", error)
@@ -131,57 +96,54 @@ export default function Home() {
 
       let additions: trackingFormat[] = []
       let changes: trackingFormat[] = []
+      let localCatalogData: catalogFormat[] = catalogData
 
-      for (let entry of data) { //! Remember to update the catalogData as well
+      for (let entry of data) {
+        // If the given category is new, add it, and then add the item itself
         if (!categoryNames.includes(entry.category)) {
           additions.unshift({level: "category", ID: nextCID})
-          setCatalogData(prev => [
-            ...prev,
-            {
-                name: entry.category,
-                CID: nextCID,
-                items: []
-            }
-          ])
+          localCatalogData.push({name: entry.category, CID: nextCID, items: []})
           categoryCIDByName = {...categoryCIDByName, [entry.category] : nextCID}
+          categoryNames.push(entry.category)
           nextCID++
           
           additions.push({level: "item", ID: nextIID})
-          setCatalogData(prev => 
-            prev.map((category) => category.CID === categoryCIDByName[entry.category] ? 
-              {...category, items: [...category.items,
-                {
-                  IID: nextIID,
-                  name: entry.name,
-                  low: entry.low_value,
-                  high: entry.high_value
-                }]
-              }
-              : category
-            )
+          localCatalogData = localCatalogData.map((category) => 
+            category.CID === categoryCIDByName[entry.category] ? 
+            {...category, items: [...category.items,
+              {
+                IID: nextIID,
+                name: entry.name,
+                low: entry.low_value,
+                high: entry.high_value
+              }]
+            }
+            : category
           )
           nextIID++
-          break
-        } else if (itemNames.filter((itemName) => entry.name == itemName).length == 0) {
+
+        // If the item name is not in the catalog add the item
+        } else if (!itemNames.includes(entry.name)) {
           additions.push({level: "item", ID: nextIID})
-          setCatalogData(prev => 
-            prev.map((category) => category.CID === categoryCIDByName[entry.category] ? 
-              {...category, items: [...category.items,
-                {
-                  IID: nextIID,
-                  name: entry.name,
-                  low: entry.low_value,
-                  high: entry.high_value
-                }]
-              }
-              : category
-            )
+          localCatalogData = localCatalogData.map((category) => 
+            category.CID === categoryCIDByName[entry.category] ? 
+            {...category, items: [...category.items,
+              {
+                IID: nextIID,
+                name: entry.name,
+                low: entry.low_value,
+                high: entry.high_value
+              }]
+            }
+            : category
           )
           nextIID++
+
+        // If the item name and its associated category already exist add the item to the 'change' list
         } else {
-          additions.push({level: "item", ID: itemIIDByName[entry.name]})
-          setCatalogData((prev) => prev.map((category) =>
-            ({
+          changes.push({level: "item", ID: itemIIDByName[entry.name]})
+          localCatalogData = localCatalogData.map((category) => (
+            {
               name: category.name,
               CID: category.CID,
               items: category.items.map((item) =>
@@ -194,18 +156,17 @@ export default function Home() {
                 }
                 : item
               )
-            })
+            }
           ))
         }
       }
 
-      console.log(catalogData)
-      console.log(additions)
-      console.log(changes)
+      setCatalogData(localCatalogData)
       
-      // awsInstance.post("saveCatalogAdditions", {"additions" : additions, "catalogData" : catalogData})
-      // awsInstance.post("saveCatalogChanges", {"changes" : changes, "catalogData" : catalogData})
+      awsInstance.post("saveCatalogAdditions", {"additions" : additions, "catalogData" : catalogData})
+      awsInstance.post("saveCatalogChanges", {"changes" : changes, "catalogData" : catalogData})
 
+      setFileStatus(`Successfully uploaded '${file.name}'`)
       setFile(null)
       setDisableUpload(true)
     } catch (error) {
@@ -251,16 +212,10 @@ export default function Home() {
   }
 
   function verifyFileFormat(file: jsonFormat[]): boolean {
-    console.log(file)
-
     let catalogItemNames = catalogData.flatMap((category) => category.items.map((item) => item.name))
     let catalogItemCategoryMap = Object.fromEntries(catalogData.flatMap((category) => category.items.map((item) => [item.name, category.name])))
-    console.log(0)
-    console.log(0.1)
-    console.log(0.2)
-    console.log(0.3)
+    
     for (let item of file) {
-      console.log(0.1)
 
       // Verify the format of the passed file
       if (typeof item.category != "string" || typeof item.name != "string" || typeof item.low_value != "number" || typeof item.high_value != "number") {
@@ -270,44 +225,40 @@ export default function Home() {
 
       // Verify that existing items being updated are correctly categorized
       if (catalogItemNames.includes(item.name) && item.category != catalogItemCategoryMap[item.name]) {
-        setFileStatus(`The item '${item.name}' should be categorized under '${catalogItemCategoryMap[item.name]}', not '${item.category}'.`)
+        setFileStatus(`The item '${item.name}' is categorized under '${catalogItemCategoryMap[item.name]}', not '${item.category}'.`)
         return true
       }
 
       // Verify that all low values are > 0
       if (item.low_value <= 0) {
         setFileStatus(`${item.name}'s low_value must be greater than 0.`)
+        return true
       }
-
+      
       // Verify that all high values are > 0
       if (item.high_value <= 0) {
         setFileStatus(`${item.name}'s high_value must be greater than 0.`)
+        return true
       }
-
+      
       // Verify that all low values are less than or equal to their respective high values
-      if (item.low_value <= item.high_value) {
+      if (item.low_value > item.high_value) {
         setFileStatus(`${item.name}'s low_value must be less than or equal to its high value.`)
+        return true
       }
     }
-console.log(1)
+    
     // Verify that there are no duplicate item names
     let passedNames: string[] = file.map((item) => item.name)
-    console.log(2)
     for (let i = 0; i < passedNames.length - 1; i++) {
-      console.log(`passedNames: ${passedNames}`)
-      console.log(3)
-      break
-      for (let j = i + 1; i < passedNames.length; j++) {
-        console.log(3.1)
+      for (let j = i + 1; j < passedNames.length; j++) {
         if (passedNames[i] == passedNames[j]) {
-          console.log(`3.5: ${passedNames[i]}, ${passedNames[j]}`)
-          setFileStatus("The given file cannot have more than one instance of the same item.")
+          setFileStatus(`The given file cannot have more than one instance of the '${passedNames[i]}' item.`)
           return true
         }
-        console.log(3.2)
       }
     }
-console.log(4)
+    
     setFileStatus("")
     return false
   }
@@ -339,10 +290,10 @@ console.log(4)
         {file && (
           <div  className={styles.page} style={{marginTop: "12px"}}>
             <p>Selected File: {file.name} ({(file.size / 1024).toFixed(2)} KB)</p>
-            {/* //! Change this to a Link */}
             <button className={styles.button} onClick={uploadFile} disabled={disableUpload} style={{marginTop: "5px", fontSize: "17px"}}>Upload File</button>
           </div>
         )}
+        {fileStatus}
       </div>
 
       <h3 style={{marginBottom: "5px", fontSize: "22px"}}>Example CSV Structure</h3>

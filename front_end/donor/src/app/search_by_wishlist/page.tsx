@@ -15,7 +15,7 @@ export default function Home() {
     React.useEffect(() => {
     async function loadItems() {
             try {
-                const response = await awsInstance.post('/listCategoryItems', {})
+                const response = await awsInstance.post('/catalogItems', {})
                 const payload = JSON.parse(response.data.body)
                 if (response.data.statusCode === 200) {
                     setItems(payload.items)
@@ -40,7 +40,9 @@ export default function Home() {
         }
 
         try {
-            const response = await awsInstance.post('/catalogItems', {})
+            const response = await awsInstance.post('/searchDonationCentersByWishlist', {
+                iid: selectedIID
+            })
             const payload = JSON.parse(response.data.body)
             if (response.data.statusCode === 200) {
                 setDonationCenters(payload.donationCenters)

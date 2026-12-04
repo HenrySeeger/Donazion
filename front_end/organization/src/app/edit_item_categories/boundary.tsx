@@ -119,7 +119,6 @@ export default function CategoriesTable(props: {catalogData: jsonFormat[], setCa
     let ID: number = parseFloat(eventID.substring(eventID.indexOf(",") + 1, eventID.length))
     let level: string = eventID.substring(0, eventID.indexOf(","))
     let value: string = event.target.value
-    console.log(`${eventID} | ${level} | ${ID}`)
 
     if ((level == "low" || level == "high") && (parseFloat(value) < 0 || isNaN(parseFloat(value)))) {
       value = "0"

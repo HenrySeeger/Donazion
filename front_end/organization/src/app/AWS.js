@@ -7,7 +7,7 @@ export const awsInstance = axios.create({
 
 export const mockAwsInstance = new AxiosMockAdapter(awsInstance, { delayResponse: 0 });
 
-mockAwsInstance.restore();   /* Uncomment this line to disable all interceptions by mock instances */
+mockAwsInstance.restore();   /* Comment this line to enable all interceptions by mock instances */
 
 mockAwsInstance.onGet("/orgShowDashboard").reply(200, {
   numDonationCenters: 24,

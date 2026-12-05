@@ -278,7 +278,7 @@ export class BackEndStack extends cdk.Stack {
     const saveCatalogDeletions_fn = new lambdaNodejs.NodejsFunction(this, 'saveCatalogDeletionsFunction', {
       runtime: lambda.Runtime.NODEJS_22_X,
       handler: 'saveCatalogDeletions.handler',
-      code: lambda.Code.fromAsset(path.join(__dirname, 'saveCatalogDeletions')),
+      code: lambda.Code.fromAsset(path.join(__dirname, '..', 'lambda-assets', 'saveCatalogDeletions')),
       vpc: vpc,
 
       securityGroups: [securityGroup],
@@ -300,12 +300,26 @@ export class BackEndStack extends cdk.Stack {
         ]
     }));
 
-    saveCatalogDeletionsResource.addMethod('POST', new apigw.LambdaIntegration(saveCatalogDeletions_fn, integration_parameters), response_parameters)
+    saveCatalogDeletionsResource.addMethod(
+      'POST',
+      new apigw.LambdaIntegration(saveCatalogDeletions_fn, {
+          ...integration_parameters,
+          requestTemplates: {
+              'application/json': `{
+                  "headers": {
+                      "Authorization": "$util.escapeJavaScript($input.params().header.get('Authorization')).replaceAll("\\\\'","'")"
+                  },
+                  "body": "$util.escapeJavaScript($input.body).replaceAll("\\\\'","'")"
+              }`
+          }
+      }),
+      response_parameters
+  )
 
     const saveCatalogAdditions_fn = new lambdaNodejs.NodejsFunction(this, 'saveCatalogAdditionsFunction', {
       runtime: lambda.Runtime.NODEJS_22_X,
       handler: 'saveCatalogAdditions.handler',
-      code: lambda.Code.fromAsset(path.join(__dirname, 'saveCatalogAdditions')),
+      code: lambda.Code.fromAsset(path.join(__dirname, '..', 'lambda-assets', 'saveCatalogAdditions')),
       vpc: vpc,
 
       securityGroups: [securityGroup],
@@ -327,12 +341,26 @@ export class BackEndStack extends cdk.Stack {
         ]
     }));
 
-    saveCatalogAdditionsResource.addMethod('POST', new apigw.LambdaIntegration(saveCatalogAdditions_fn, integration_parameters), response_parameters)
+    saveCatalogAdditionsResource.addMethod(
+      'POST',
+      new apigw.LambdaIntegration(saveCatalogAdditions_fn, {
+          ...integration_parameters,
+          requestTemplates: {
+              'application/json': `{
+                  "headers": {
+                      "Authorization": "$util.escapeJavaScript($input.params().header.get('Authorization')).replaceAll("\\\\'","'")"
+                  },
+                  "body": "$util.escapeJavaScript($input.body).replaceAll("\\\\'","'")"
+              }`
+          }
+      }),
+      response_parameters
+  )
 
     const saveCatalogChanges_fn = new lambdaNodejs.NodejsFunction(this, 'saveCatalogChangesFunction', {
       runtime: lambda.Runtime.NODEJS_22_X,
       handler: 'saveCatalogChanges.handler',
-      code: lambda.Code.fromAsset(path.join(__dirname, 'saveCatalogChanges')),
+      code: lambda.Code.fromAsset(path.join(__dirname, '..', 'lambda-assets', 'saveCatalogChanges')),
       vpc: vpc,
 
       securityGroups: [securityGroup],
@@ -355,7 +383,21 @@ export class BackEndStack extends cdk.Stack {
         ]
     }));
 
-    saveCatalogChangesResource.addMethod('POST', new apigw.LambdaIntegration(saveCatalogChanges_fn, integration_parameters), response_parameters)
+    saveCatalogChangesResource.addMethod(
+      'POST',
+      new apigw.LambdaIntegration(saveCatalogChanges_fn, {
+          ...integration_parameters,
+          requestTemplates: {
+              'application/json': `{
+                  "headers": {
+                      "Authorization": "$util.escapeJavaScript($input.params().header.get('Authorization')).replaceAll("\\\\'","'")"
+                  },
+                  "body": "$util.escapeJavaScript($input.body).replaceAll("\\\\'","'")"
+              }`
+          }
+      }),
+      response_parameters
+  )
 
     const listDonationCenters_fn = new lambdaNodejs.NodejsFunction(this, 	'listDonationCentersFunction', {
     	runtime: lambda.Runtime.NODEJS_22_X,
@@ -519,13 +561,13 @@ export class BackEndStack extends cdk.Stack {
 
     const catalogItems_fn = new lambdaNodejs.NodejsFunction(this, 'catalogItemsFunction', {
       runtime: lambda.Runtime.NODEJS_22_X,
-      handler: 'listCategoryItems.handler',
-      code: lambda.Code.fromAsset(path.join(__dirname, '..', 'lambda-assets', 'preserved', 'catalogItemsFunction6B2A5818.zip')),
+      handler: 'catalogItems.handler',
+      code: lambda.Code.fromAsset(path.join(__dirname, '..', 'lambda-assets', 'catalogItems')),
       vpc: vpc,
 
       securityGroups: [securityGroup],
-        timeout: Duration.seconds(3),
-        memorySize: 128,
+        timeout: Duration.seconds(15),
+        memorySize: 256,
         environment: {
             DB_HOST: process.env.DB_HOST!,
             DB_PORT: process.env.DB_PORT!,

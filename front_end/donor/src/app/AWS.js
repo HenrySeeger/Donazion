@@ -22,9 +22,9 @@ mockAwsInstance.onPost('/searchDonationCentersByWishlist').reply((config) => {
 mockAwsInstance.onPost('/listCategoryItems').reply(200, {
   statusCode: 200,
   body: JSON.stringify({ items: [
-    { iid: 9002, itemName: 'TEST Blanket', categoryName: 'TEST Clothing' },
-    { iid: 9001, itemName: 'TEST Winter Coat', categoryName: 'TEST Clothing' },
-    { iid: 9003, itemName: 'TEST Coffee Maker', categoryName: 'TEST Appliances' },
+    { iid: 9002, itemName: 'TEST Blanket', categoryName: 'TEST Clothing', lowerPriceValue: 5, upperPriceValue: 20 },
+    { iid: 9001, itemName: 'TEST Winter Coat', categoryName: 'TEST Clothing', lowerPriceValue: 10, upperPriceValue: 40 },
+    { iid: 9003, itemName: 'TEST Coffee Maker', categoryName: 'TEST Appliances', lowerPriceValue: 8, upperPriceValue: 30 },
   ] })
 })
 

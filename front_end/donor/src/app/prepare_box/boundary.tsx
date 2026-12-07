@@ -1,0 +1,124 @@
+import React from 'react'
+import Link from 'next/link'
+import { Box, Item } from '../../model/box'
+
+function money(value: number) {
+  return '$' + value.toFixed(2)
+}
+
+export default function PrepareBox(props: {
+  box: Box
+  items: Item[]
+  selectedIID: number | null
+  valueText: string
+  itemCount: number
+  totalValue: number
+  message: string
+  onSelectItem: (iid: number | null) => void
+  onValueChange: (text: string) => void
+  onAdd: () => void
+  onRemove: (boxItemID: number) => void
+  onCancel: () => void
+}) {
+  const [category, setCategory] = React.useState('')
+
+  const cell = { border: '1px solid gray', padding: '6px 12px', textAlign: 'left' as const }
+
+  if (props.box.center == null) {
+    return (
+      <div>
+        <h1>Your box</h1>
+        <p>No box in progress.</p>
+        <p><Link href="/donation_centers">Choose a donation center</Link> to start one.</p>
+      </div>
+    )
+  }
+
+  const categories = [...new Set(props.items.map((item) => item.categoryName))].sort()
+  const itemsInCategory = props.items.filter((item) => item.categoryName === category)
+  const selected = props.items.find((item) => item.iid === props.selectedIID)
+
+  function chooseCategory(name: string) {
+    setCategory(name)
+    props.onSelectItem(null) // the previously chosen item belongs to the old category
+  }
+
+  return (
+    <div>
+      <h1>Your box</h1>
+      <p>
+        Donating to <b>{props.box.center.name}</b>, {props.box.center.address}
+      </p>
+
+      <h2>Add an item</h2>
+      <label>
+        Category{' '}
+        <select value={category} onChange={(e) => chooseCategory(e.target.value)}>
+          <option value="">Choose a category</option>
+          {categories.map((name) => <option key={name} value={name}>{name}</option>)}
+        </select>
+      </label>{' '}
+
+      <label>
+        Item{' '}
+        <select
+          value={props.selectedIID ?? ''}
+          disabled={category === ''}
+          onChange={(e) => props.onSelectItem(e.target.value === '' ? null : Number(e.target.value))}
+        >
+          <option value="">Choose an item</option>
+          {itemsInCategory.map((item) => <option key={item.iid} value={item.iid}>{item.itemName}</option>)}
+        </select>
+      </label>{' '}
+
+      <label>
+        Value ${' '}
+        <input
+          type="number"
+          min="0"
+          step="0.01"
+          value={props.valueText}
+          disabled={selected == null}
+          onChange={(e) => props.onValueChange(e.target.value)}
+        />
+      </label>{' '}
+
+      <button onClick={props.onAdd}>Add to box</button>
+
+      {selected != null &&
+        <p>Allowed value for {selected.itemName}: {money(selected.lowerPriceValue)} to {money(selected.upperPriceValue)}</p>
+      }
+      {props.message !== '' && <p>{props.message}</p>}
+
+      <h2>Items in this box</h2>
+      {props.itemCount === 0
+        ? <p>The box is empty.</p>
+        : <table style={{ borderCollapse: 'collapse', marginTop: '10px' }}>
+            <thead>
+              <tr>
+                <th style={cell}>Item</th>
+                <th style={cell}>Category</th>
+                <th style={cell}>Value</th>
+                <th style={cell}></th>
+              </tr>
+            </thead>
+            <tbody>
+              {props.box.boxItems.map((entry) => <tr key={entry.boxItemID}>
+                <td style={cell}>{entry.item.itemName}</td>
+                <td style={cell}>{entry.item.categoryName}</td>
+                <td style={cell}>{money(entry.donorValue)}</td>
+                <td style={cell}><button onClick={() => props.onRemove(entry.boxItemID)}>Remove</button></td>
+              </tr>)}
+            </tbody>
+          </table>
+      }
+
+      <p>
+        <b>{props.itemCount} {props.itemCount === 1 ? 'item' : 'items'}</b>, fair market value <b>{money(props.totalValue)}</b>
+      </p>
+
+      <button onClick={props.onCancel}>Cancel box</button>{' '}
+      <button disabled title="Complete Box Donation is not available yet">Complete donation</button>
+    </div>
+  )
+}

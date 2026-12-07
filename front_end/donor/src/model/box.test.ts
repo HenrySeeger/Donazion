@@ -136,6 +136,29 @@ describe('BoxModel', () => {
         })
     })
 
+    describe('restoring a saved box', () => {
+        it('restores the center and entries and keeps numbering unique', () => {
+            model.startBox(center)
+            model.addItem(coat, 20)
+            model.addItem(blanket, 10)
+            const saved = JSON.parse(JSON.stringify(model.getBox()))
+
+            const restored = new BoxModel()
+            expect(restored.loadBox(saved)).toBe(true)
+            expect(restored.getBox()).toEqual(model.getBox())
+            expect(restored.getTotalValue()).toBe(30)
+
+            restored.addItem(coat, 30)
+            expect(restored.getBox().boxItems.map(i => i.boxItemID)).toEqual([1, 2, 3])
+        })
+
+        it('rejects saved data that is not a usable box', () => {
+            expect(model.loadBox({ center: null, boxItems: [{ boxItemID: 1, item: coat, donorValue: 20 }] })).toBe(false)
+            expect(model.loadBox(null as never)).toBe(false)
+            expect(model.hasBox()).toBe(false)
+        })
+    })
+
     describe('reading the box', () => {
         it('returns a copy that cannot change the real box', () => {
             model.startBox(center)

@@ -85,7 +85,9 @@ export default function LoginPage() {
 
     // require active page sesion, prevent duplicates
     if (!session || isSubmitting) return;
-    if (!window.confirm("Remove this donation center?")) return;
+    if (!window.confirm(
+      "Are you sure you want to deactivate this donation center?"
+    )) return;
 
     const apiURL = process.env.NEXT_PUBLIC_DONAZION_API_URL;
 
@@ -125,16 +127,33 @@ const response = await fetch(`${apiURL}/removeDonationCenter`, {
       //   },
       // });
 
-      //read json result or one in a string body
-      const payload = await response.json();
-      const result =
-        typeof payload?.body === "string" ? JSON.parse(payload.body) : payload;
+// Parses the API response, including wrapped Lambda responses.
+const payload = await response.json();
 
-      // api confirms registration is deactivated
-      if (!response.ok || result?.active !== false) {
-        setMessage(result?.error || "Could not remove donation center.");
-        return;
-      }
+const result =
+  typeof payload?.body === "string"
+    ? JSON.parse(payload.body)
+    : payload?.body ?? payload;
+
+const statusCode = Number(
+  payload?.statusCode ?? response.status
+);
+
+// Verifies that the backend successfully deactivated the center.
+if (
+  !response.ok ||
+  !Number.isInteger(statusCode) ||
+  statusCode < 200 ||
+  statusCode >= 300 ||
+  result?.active !== false
+) {
+  setMessage(
+    result?.error ||
+    result?.message ||
+    "Could not remove donation center."
+  );
+  return;
+}
 
       // clearing session brings back login form
       setSession(null);

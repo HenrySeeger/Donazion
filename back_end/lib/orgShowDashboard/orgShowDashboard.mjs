@@ -59,18 +59,34 @@ export const handler = async (event) => {
             });
         }
 
-        // Retrieves the dashboard statistics.
+        // Counts only active donation centers.
         const donationCenters = await getTotal(
-            "SELECT COUNT(*) AS total FROM donation_centers"
+            "SELECT COUNT(*) AS total FROM donation_centers WHERE is_active = 1"
         );
 
-        const donatedItems = await getTotal(
-            "SELECT COUNT(*) AS total FROM donated_items"
-        );
+        // Counts inventory belonging to active donation centers.
+        const donatedItems = await getTotal(`
+            SELECT COUNT(*) AS total
+            FROM donated_items di
+            WHERE EXISTS (
+                SELECT 1
+                FROM donation_centers dc
+                WHERE dc.name = di.donation_center_name
+                AND dc.is_active = 1
+            )
+        `);
 
-        const totalInventoryValue = await getTotal(
-            "SELECT SUM(value) AS total FROM donated_items"
-        );
+        // Calculates inventory value for active donation centers.
+        const totalInventoryValue = await getTotal(`
+            SELECT COALESCE(SUM(di.value), 0) AS total
+            FROM donated_items di
+            WHERE EXISTS (
+                SELECT 1
+                FROM donation_centers dc
+                WHERE dc.name = di.donation_center_name
+                AND dc.is_active = 1
+            )
+        `);
 
         const categories = await getTotal(
             "SELECT COUNT(*) AS total FROM categories"

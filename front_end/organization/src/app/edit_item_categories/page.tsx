@@ -1,126 +1,391 @@
 'use client'
-import React from 'react'
+
+import React from 'react';
 import styles from "../page.module.css";
 import CategoriesTable from "./boundary";
-import Link from 'next/link';
-import { awsInstance } from '../AWS';
+import { useRouter } from 'next/navigation';
+import { catalogRequest } from '../catalogApi';
 
 export interface jsonFormat {
-  name: string;
-  CID: number;
-  items: {
-    IID: number;
     name: string;
-    low: number;
-    high: number;
-  }[];
+    CID: number;
+    items: {
+        IID: number;
+        name: string;
+        low: number;
+        high: number;
+    }[];
 }
 
 export interface trackingFormat {
-  level: "category" | "item",
-  ID: number
+    level: "category" | "item";
+    ID: number;
 }
 
 export default function Home() {
-  const [catalogData, setCatalogData] = React.useState<jsonFormat[]>([])
-  const [deletions, setDeletions] = React.useState<trackingFormat[]>([])
-  const [additions, setAdditions] = React.useState<trackingFormat[]>([])
-  const [changes, setChanges] = React.useState<trackingFormat[]>([])
-  
-  async function openPage(): Promise<jsonFormat[]> {
-    const response = await awsInstance.get("catalogItems");
-    return response.data;
-  }
-  
-  React.useEffect(() => {
-    async function loadData() {
-      setCatalogData(await openPage())
-    }
-    loadData()
-  }, [])
 
-  function saveClick() {
-    // Creates a list of the ID numbers of categories and items that already existed
-    setChanges((changes) => changes.filter((change) => additions.filter((addition) => addition.ID == change.ID).length == 0))
+    const router = useRouter();
 
-    // Lambda function calls
-    awsInstance.post("saveCatalogDeletions", {"deletions" : deletions})
-    awsInstance.post("saveCatalogAdditions", {"additions" : additions, "catalogData" : catalogData})
-    awsInstance.post("saveCatalogChanges", {"changes" : changes, "catalogData" : catalogData})
-    
-    // Reset tracking variables
-    async function loadData() {
-      setCatalogData(await openPage())
-    }
-    loadData()
-    setAdditions([])
-    setDeletions([])
-    setChanges([])
-  }
+    const [catalogData, setCatalogData] =
+        React.useState<jsonFormat[]>([]);
 
-  function clickCancel() {
-    async function loadData() {
-      setCatalogData(await openPage())
-    }
-    loadData()
-    setAdditions([])
-    setDeletions([])
-    setChanges([])
-  }
-  
-  function disableSaveButton() : boolean {
-    for (let i = 0; i < catalogData.length - 1; i++) {
-      for (let j = i + 1; j < catalogData.length; j++) {
-        // Disable if two categories share the same name or if a category name is an empty string
-        if (catalogData[i].name == catalogData[j].name || catalogData[i].name == "") {
-          console.log(`Save Button Disabled: true`)
-          return true
+    const [deletions, setDeletions] =
+        React.useState<trackingFormat[]>([]);
+
+    const [additions, setAdditions] =
+        React.useState<trackingFormat[]>([]);
+
+    const [changes, setChanges] =
+        React.useState<trackingFormat[]>([]);
+
+    const [loading, setLoading] = React.useState(true);
+    const [saving, setSaving] = React.useState(false);
+    const [error, setError] = React.useState("");
+    const [reloadRequired, setReloadRequired] =
+        React.useState(false);
+
+    const saveInProgress = React.useRef(false);
+
+    // Loads the current catalog.
+    React.useEffect(() => {
+
+        async function loadData() {
+
+            if (!sessionStorage.getItem("organizationToken")) {
+                router.replace("/");
+                return;
+            }
+
+            try {
+
+                const response = await catalogRequest<{
+                    categories: jsonFormat[]
+                }>("catalogItems");
+
+                if (!Array.isArray(response.categories)) {
+                    throw new Error("Invalid catalog response.");
+                }
+
+                setCatalogData(response.categories);
+
+            } catch (error) {
+
+                setError(
+                    error instanceof Error
+                        ? error.message
+                        : "Unable to load catalog."
+                );
+
+                setReloadRequired(true);
+
+            } finally {
+                setLoading(false);
+            }
         }
-      }
+
+        loadData();
+
+    }, [router]);
+
+    // Checks whether two tracked entries match.
+    function sameEntry(
+        first: trackingFormat,
+        second: trackingFormat
+    ): boolean {
+
+        return first.level === second.level &&
+            first.ID === second.ID;
     }
 
-    let itemsList = []
-     for (let items of catalogData.map((category) => ([...category.items]))) {
-       for (let item of items) {
-         itemsList.push(item)
-       }
-     }
-    
-    for (let i = 0; i < itemsList.length - 1; i++) {
-      // Disable if the low or high value is 0, or if the low value is greater than the high value
-      let currentItem = itemsList[i]
-      if (currentItem.low == 0 || currentItem.high == 0 || currentItem.low > currentItem.high) {
-        console.log(`Save Button Disabled: true | IID: ${currentItem.IID}`)
-        console.log(`currentItem.low == 0 (${currentItem.low == 0}) || currentItem.high == 0 (${currentItem.high == 0}) || currentItem.low > itemsList[0].high (${currentItem.low > currentItem.high})`)
-        return true
-      }
-      for (let j = i + 1; j < itemsList.length; j++) {
-        // Disable if two items share the same name or if an item name is an empty string
-        if (currentItem.name == itemsList[j].name || currentItem.name == "") {
-          console.log(`Save Button Disabled: true | IID: ${currentItem.IID}`)
-          return true
+    // Validates the catalog before saving.
+    function disableSaveButton(): boolean {
+
+        if (loading || saving || reloadRequired) {
+            return true;
         }
-      }
+
+        if (additions.length === 0 &&
+            deletions.length === 0 &&
+            changes.length === 0) {
+
+            return true;
+        }
+
+        const categoryNames = new Set<string>();
+
+        for (const category of catalogData) {
+
+            const name = category.name.trim().toLowerCase();
+
+            if (!name ||
+                name.length > 100 ||
+                categoryNames.has(name)) {
+
+                return true;
+            }
+
+            categoryNames.add(name);
+
+            const itemNames = new Set<string>();
+
+            for (const item of category.items) {
+
+                const itemName =
+                    item.name.trim().toLowerCase();
+
+                if (!itemName ||
+                    itemName.length > 100 ||
+                    itemNames.has(itemName)) {
+
+                    return true;
+                }
+
+                itemNames.add(itemName);
+
+                if (!Number.isSafeInteger(item.low) ||
+                    !Number.isSafeInteger(item.high) ||
+                    item.low < 0 ||
+                    item.high < item.low ||
+                    item.high > 9999999999) {
+
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
+    // Saves the catalog modifications.
+    async function saveClick() {
 
-    console.log(`Save Button Disabled: false`)
-    return false
-  }
+        if (saveInProgress.current ||
+            disableSaveButton()) {
+            return;
+        }
 
-  return (
-    <div className={styles.page}>
-      <div className={styles.nav_container} style={{zIndex: 1}}>
-        <div className={styles.disabled_nav_container_a} style={{backgroundColor: "var(--nav-deselected"}}>Dashboard</div>
-        <div className={styles.disabled_nav_container_a} style={{backgroundColor: "rgb(from var(--nav-selected) r g b / 0.4)"}}>Categories & Items</div>
-        <div className={styles.disabled_nav_container_a} style={{backgroundColor: "var(--nav-deselected"}}>Donation Centers</div>
-        <div className={styles.disabled_nav_container_a} style={{backgroundColor: "var(--nav-deselected"}}>Edit Password</div>
-      </div>
-      {disableSaveButton() ? <button className={styles.button} onClick={clickCancel} disabled={disableSaveButton()} style={{position: "fixed", top: "60px", right: "10px", zIndex: 0}}>Save Changes</button> :
-               <Link href="/item_categories" className={styles.button} style={{position: "fixed", top: "60px", right: "10px", zIndex: 0}}>Save Changes</Link>}
-      <Link href="/item_categories" className={styles.button} style={{position: "fixed", top: "100px", right: "10px", zIndex: 0}}>Cancel</Link>
-      <h1 style={{marginTop: "20px"}}>Categories and Items</h1>
-      <p style={{marginBottom: "30px"}}>(Not Currently Connected to the Back End)</p>
-      <CategoriesTable catalogData={catalogData} setCatalogData={setCatalogData} additions={additions} setAdditions={setAdditions} deletions={deletions} setDeletions={setDeletions} changes={changes} setChanges={setChanges}></CategoriesTable>
-    </div>
-)}
+        saveInProgress.current = true;
+        setSaving(true);
+        setError("");
+
+        const completed: string[] = [];
+
+        try {
+
+            // Only updates entries that already exist.
+            const existingChanges = changes.filter(
+                change =>
+                    change.ID > 0 &&
+                    !additions.some(
+                        addition => sameEntry(addition, change)
+                    ) &&
+                    !deletions.some(
+                        deletion => sameEntry(deletion, change)
+                    )
+            );
+
+            // Removes existing entries.
+            if (deletions.length > 0) {
+
+                await catalogRequest(
+                    "saveCatalogDeletions",
+                    { deletions }
+                );
+
+                completed.push("deletions");
+                setDeletions([]);
+            }
+
+            // Updates existing entries.
+            if (existingChanges.length > 0) {
+
+                await catalogRequest(
+                    "saveCatalogChanges",
+                    {
+                        changes: existingChanges,
+                        catalogData
+                    }
+                );
+
+                completed.push("changes");
+
+                setChanges(previous =>
+                    previous.filter(change =>
+                        !existingChanges.some(
+                            saved => sameEntry(saved, change)
+                        )
+                    )
+                );
+            }
+
+            // Adds new entries.
+            if (additions.length > 0) {
+
+                await catalogRequest(
+                    "saveCatalogAdditions",
+                    {
+                        additions,
+                        catalogData
+                    }
+                );
+
+                completed.push("additions");
+                setAdditions([]);
+            }
+
+            setChanges([]);
+
+            // Reloads the catalog with permanent IDs.
+            router.replace("/item_categories");
+
+        } catch (error) {
+
+            const message = error instanceof Error
+                ? error.message
+                : "Unable to save catalog.";
+
+            const saved = completed.length > 0
+                ? `Confirmed saved: ${completed.join(", ")}. `
+                : "";
+
+            setError(
+                `${message} ${saved}` +
+                "Some operations may have been saved. " +
+                "Reload the catalog before trying again."
+            );
+
+            setReloadRequired(true);
+
+        } finally {
+
+            saveInProgress.current = false;
+            setSaving(false);
+        }
+    }
+
+    return (
+        <div className={styles.page}>
+
+            <div
+                className={styles.nav_container}
+                style={{zIndex: 1}}
+            >
+
+                <div
+                    className={styles.disabled_nav_container_a}
+                    style={{
+                        backgroundColor: "var(--nav-deselected)"
+                    }}
+                >
+                    Dashboard
+                </div>
+
+                <div
+                    className={styles.disabled_nav_container_a}
+                    style={{
+                        backgroundColor:
+                            "rgb(from var(--nav-selected) r g b / 0.4)"
+                    }}
+                >
+                    Categories & Items
+                </div>
+
+                <div
+                    className={styles.disabled_nav_container_a}
+                    style={{
+                        backgroundColor: "var(--nav-deselected)"
+                    }}
+                >
+                    Donation Centers
+                </div>
+
+                <div
+                    className={styles.disabled_nav_container_a}
+                    style={{
+                        backgroundColor: "var(--nav-deselected)"
+                    }}
+                >
+                    Edit Password
+                </div>
+
+            </div>
+
+            <button
+                className={styles.button}
+                onClick={saveClick}
+                disabled={disableSaveButton()}
+                style={{
+                    position: "fixed",
+                    top: "60px",
+                    right: "10px",
+                    zIndex: 0
+                }}
+            >
+                {saving ? "Saving..." : "Save Changes"}
+            </button>
+
+            <button
+                className={styles.button}
+                disabled={saving}
+                onClick={() => {
+
+                    if (reloadRequired ||
+                        additions.length ||
+                        deletions.length ||
+                        changes.length) {
+
+                        if (!window.confirm(
+                            "Leave this page and discard unsaved edits?"
+                        )) {
+                            return;
+                        }
+                    }
+
+                    router.replace("/item_categories");
+                }}
+                style={{
+                    position: "fixed",
+                    top: "100px",
+                    right: "10px",
+                    zIndex: 0
+                }}
+            >
+                {reloadRequired ? "Reload Catalog" : "Cancel"}
+            </button>
+
+            <h1 style={{
+                marginTop: "20px",
+                marginBottom: "30px"
+            }}>
+                Categories and Items
+            </h1>
+
+            {loading && <p>Loading catalog...</p>}
+
+            {error && (
+                <p role="alert" style={{color: "red"}}>
+                    {error}
+                </p>
+            )}
+
+            {!loading && (
+                <fieldset
+                    disabled={saving || reloadRequired}
+                    style={{border: "none", padding: 0}}
+                >
+                    <CategoriesTable
+                        catalogData={catalogData}
+                        setCatalogData={setCatalogData}
+                        additions={additions}
+                        setAdditions={setAdditions}
+                        deletions={deletions}
+                        setDeletions={setDeletions}
+                        changes={changes}
+                        setChanges={setChanges}
+                    />
+                </fieldset>
+            )}
+
+        </div>
+    );
+}

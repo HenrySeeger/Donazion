@@ -13,7 +13,11 @@ const functions = [
     'registerDonationCenter',
     'loginDonationCenter',
     'mapDonationCenters',
-    'removeDonationCenter'
+    'removeDonationCenter',
+    "catalogItems",
+    "saveCatalogAdditions",
+    "saveCatalogDeletions",
+    "saveCatalogChanges"
 ];
 
 async function main() {
@@ -59,7 +63,7 @@ async function main() {
         console.log(`Completed ${name}`);
     }
 
-    console.log('All seven Iteration 1 functions packaged.');
+   console.log(`All ${functions.length} Lambda functions packaged.`);
 }
 
 main().catch(error => {

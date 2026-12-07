@@ -91,7 +91,7 @@ export default function DonationCenterMap(props: MapProps) {
           />
 
           {/* Marks the ZIP code location. */}
-          <Marker position={zipPosition}>
+          <Marker position={zipPosition} icon={centerIcon}>
             <Popup>
               Search location: {props.zipCode}
             </Popup>

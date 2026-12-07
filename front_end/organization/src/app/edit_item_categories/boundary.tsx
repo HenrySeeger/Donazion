@@ -6,10 +6,11 @@ export default function CategoriesTable(props: {catalogData: jsonFormat[], setCa
   let json: jsonFormat[] = props.catalogData
   let additions: trackingFormat[] = props.additions
   let deletions: trackingFormat[] = props.deletions
-  let changes: trackingFormat[] = props.changes
+  const nextCategoryID = React.useRef(-1);
+  const nextItemID = React.useRef(-1);
 
   function addCategory() {
-    let newCID: number = Math.max(...json.map((category) => category.CID), 0) + 1
+    const newCID = nextCategoryID.current--;
     props.setCatalogData(prev => [
       ...prev,
       {
@@ -64,7 +65,7 @@ export default function CategoriesTable(props: {catalogData: jsonFormat[], setCa
   }
 
   function addItem(CID: number) {
-    let newIID = Math.max(...props.catalogData.map((category) => Math.max(...category.items.map((item) => item.IID))), 0) + 1
+    const newIID = nextItemID.current--;
     props.setCatalogData(prev => 
       prev.map((category) => category.CID === CID ? 
         {...category, items: [...category.items,
@@ -119,28 +120,33 @@ export default function CategoriesTable(props: {catalogData: jsonFormat[], setCa
     let ID: number = parseFloat(eventID.substring(eventID.indexOf(",") + 1, eventID.length))
     let level: string = eventID.substring(0, eventID.indexOf(","))
     let value: string = event.target.value
-    console.log(`${eventID} | ${level} | ${ID}`)
 
     if ((level == "low" || level == "high") && (parseFloat(value) < 0 || isNaN(parseFloat(value)))) {
       value = "0"
     }
 
-    let alreadyLogged = false
-    for (let change of changes) {
-      if (change.level === level && change.ID === ID) {
-        alreadyLogged = true
-        break
-      }
-    }
-    if (!alreadyLogged) {
-      props.setChanges((changes) => [
-        ...changes,
-        {
-          level: level == "category" ? "category" : "item",
-          ID: ID
+    const trackingLevel: trackingFormat["level"] =
+    level === "category" ? "category" : "item";
+
+    props.setChanges(previous => {
+        const alreadyLogged = previous.some(
+            change =>
+                change.level === trackingLevel &&
+                change.ID === ID
+        );
+
+        if (alreadyLogged) {
+            return previous;
         }
-      ]) 
-    }
+
+        return [
+            ...previous,
+            {
+                level: trackingLevel,
+                ID: ID
+            }
+        ];
+    });
 
     if (level === "category") {
       props.setCatalogData((prev) => prev.map((category) =>

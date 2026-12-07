@@ -55,7 +55,6 @@ export class BackEndStack extends cdk.Stack {
     const saveCatalogDeletionsResource = donazionResource.addResource('saveCatalogDeletions')
     const saveCatalogAdditionsResource = donazionResource.addResource('saveCatalogAdditions')
     const saveCatalogChangesResource = donazionResource.addResource('saveCatalogChanges')
-    const uploadCategoryItemsResource = donazionResource.addResource('uploadCategoryItems')
     const listDonationCentersResource = donazionResource.addResource('listDonationCenters') // Also for donor
 
     // Donation Center
@@ -399,19 +398,6 @@ export class BackEndStack extends cdk.Stack {
       }),
       response_parameters
   )
-
-    const uploadCategoryItems_fn = new lambdaNodejs.NodejsFunction(this, 'uploadCategoryItemsFunction', {
-      runtime: lambda.Runtime.NODEJS_22_X,
-      handler: 'uploadCategoryItems.handler',
-      code: lambda.Code.fromAsset(path.join(__dirname, '..', 'lambda-assets', 'preserved', 'uploadCategoryItemsFunction6240E45F.zip')),
-      vpc: vpc,
-
-      securityGroups: [securityGroup],
-        timeout: Duration.seconds(3),
-        memorySize: 128,
-    });
-
-    uploadCategoryItemsResource.addMethod('POST', new apigw.LambdaIntegration(uploadCategoryItems_fn, integration_parameters), response_parameters)
 
     const listDonationCenters_fn = new lambdaNodejs.NodejsFunction(this, 	'listDonationCentersFunction', {
     	runtime: lambda.Runtime.NODEJS_22_X,

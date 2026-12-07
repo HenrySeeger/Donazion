@@ -487,17 +487,47 @@ export class BackEndStack extends cdk.Stack {
 	}));
     loginDonationCenterResource.addMethod('POST', new apigw.LambdaIntegration(loginDonationCenter_fn, integration_parameters), response_parameters)
 
+
+    // modify later
     const removeDonationCenter_fn = new lambdaNodejs.NodejsFunction(this, 'removeDonationCenterFunction', {
       runtime: lambda.Runtime.NODEJS_22_X,
       handler: 'removeDonationCenter.handler',
-      code: lambda.Code.fromAsset(path.join(__dirname, '..', 'lambda-assets', 'preserved', 'removeDonationCenterFunction5BA7F2FE.zip')),
+      code: lambda.Code.fromAsset(path.join(__dirname, '..', 'lambda-assets', 'removeDonationCenter')),
       vpc: vpc,
 
       securityGroups: [securityGroup],
-        timeout: Duration.seconds(3),
+        timeout: Duration.seconds(7),
         memorySize: 128,
+        environment: {
+          DB_HOST: process.env.DB_HOST!,
+          DB_PORT: process.env.DB_PORT!,
+          DB_USER: process.env.DB_USER!,
+          DB_NAME: process.env.DB_NAME!,
+          DB_CA_PATH: '/var/task/certs/global-bundle.pem',
+        },
     })
-    removeDonationCenterResource.addMethod('POST', new apigw.LambdaIntegration(removeDonationCenter_fn, integration_parameters), response_parameters)
+
+    removeDonationCenter_fn.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['ssm:GetParameter'],
+      resources: [
+        `arn:aws:ssm:${this.region}:${this.account}:parameter/donazion/prod/DB_PASSWORD`,
+        `arn:aws:ssm:${this.region}:${this.account}:parameter/donazion/prod/JWT_SECRET`,
+      ],
+    }))
+
+    removeDonationCenterResource.addMethod(
+      'POST',
+      new apigw.LambdaIntegration(removeDonationCenter_fn, {
+      ...integration_parameters,
+      requestTemplates: {
+        'application/json': `{
+          "headers": {
+            "Authorization": "$util.escapeJavaScript($input.params().header.get('Authorization')).replaceAll("\\\\'","'")"          }
+        }`
+      }
+      }),
+      response_parameters
+    )
 
     const dcShowDashboard_fn = new lambdaNodejs.NodejsFunction(this, 'dcShowDashboardFunction', {
       runtime: lambda.Runtime.NODEJS_22_X,

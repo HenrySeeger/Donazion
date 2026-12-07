@@ -13,6 +13,7 @@ const functions = [
     'registerDonationCenter',
     'loginDonationCenter',
     'mapDonationCenters',
+    'removeDonationCenter',
     "catalogItems",
     "saveCatalogAdditions",
     "saveCatalogDeletions",

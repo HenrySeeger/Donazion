@@ -5,7 +5,7 @@ import jwt from "jsonwebtoken"
 
 export const handler = async (event) => {
   const loginRequired = {
-    statusCode: 400,
+    statusCode: 401,
     body: JSON.stringify({
       error: "Log in with an active donation center account"
     })
@@ -45,10 +45,10 @@ export const handler = async (event) => {
     if (result.affectedRows !== 1) return loginRequired
 
     return {
-      status: 200,
+      statusCode: 200,
       body: JSON.stringify({
         active: false,
-        message: "Donation center registration reactivated"
+        message: "Donation center registration deactivated"
       })
     }
   } catch {

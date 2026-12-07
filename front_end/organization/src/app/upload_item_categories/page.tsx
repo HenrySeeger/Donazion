@@ -2,7 +2,8 @@
 import React from 'react'
 import styles from "../page.module.css"
 import Link from 'next/link'
-import { awsInstance } from '../AWS'
+import { catalogRequest } from '../catalogApi'
+import { useRouter } from 'next/navigation'
 import Papa from "papaparse"
 
 export interface catalogFormat {
@@ -16,11 +17,11 @@ export interface catalogFormat {
   }[];
 }  
 interface jsonFormat {
-  category: string,
-  name: string,
-  low_value: number,
-  high_value: number
-}[]
+  category: string;
+  name: string;
+  low_value: number;
+  high_value: number;
+}
 
 interface trackingFormat {
   level: "category" | "item",
@@ -28,151 +29,357 @@ interface trackingFormat {
 }
 
 export default function Home() {
+  const router = useRouter();
+
+  const [loading, setLoading] = React.useState(true);
+  const [uploading, setUploading] = React.useState(false);
+  const [reloadRequired, setReloadRequired] = React.useState(false);
+
+  const uploadInProgress = React.useRef(false);
+
   const [catalogData, setCatalogData] = React.useState<catalogFormat[]>([])
   const [file, setFile] = React.useState<File | null>(null);
   const [disableUpload, setDisableUpload] = React.useState<boolean>(true)
   const [fileStatus, setFileStatus] = React.useState<string>("")
   
-  async function openPage(): Promise<catalogFormat[]> {
-    const response = await awsInstance.get("catalogItems");
-    return response.data;
-  }
-  
-  React.useEffect(() => {
+  // Retrieves the current catalog using the authenticated API.
+async function openPage(): Promise<catalogFormat[]> {
+    const response = await catalogRequest<{
+        categories: catalogFormat[]
+    }>("catalogItems");
+
+    if (!Array.isArray(response.categories)) {
+        throw new Error("Invalid catalog response.");
+    }
+
+    return response.categories;
+}
+
+// Loads the catalog when the upload page opens.
+React.useEffect(() => {
     async function loadData() {
-      setCatalogData(await openPage())
-    }
-    loadData()
-  }, [])
-  
-  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>): Promise<void> {
-    let localFile
-    if (e.target.files && e.target.files.length > 0) {
-      localFile = e.target.files?.[0] ?? null
-      setFile(localFile)
-    }
-    
-    if (!localFile) return
 
-    try {
-      let data
-      
-      if (localFile.name.toLowerCase().endsWith(".csv")) {
-        data = await readCsvFile(localFile)
-      } else if (localFile.name.toLowerCase().endsWith(".json")) {
-        data = await readJsonFile(localFile)
-      } else {
-        throw new Error(`Unsupported file type: ${localFile.type}`)
-      }
-
-      setDisableUpload(verifyFileFormat(data))
-      
-    } catch (error) {
-      console.error("Error processing file:", error)
-    }
-  }
-
-  async function uploadFile() {
-    if (!file) return
-
-    try {
-      let data
-
-      if (file.name.toLowerCase().endsWith(".csv")) {
-        data = await readCsvFile(file)
-      } else if (file.name.toLowerCase().endsWith(".json")) {
-        data = await readJsonFile(file)
-      } else {
-        throw new Error(`Unsupported file type: ${file.type}`)
-      }
-
-      let categoryNames: string[] = catalogData.map((category) => category.name)
-      let nextCID: number = Math.max(...catalogData.map((category) => category.CID), 0) + 1
-      let categoryCIDByName = Object.fromEntries(catalogData.map((category) => [category.name, category.CID]))
-
-      let itemNames: string[] = catalogData.flatMap((category) => category.items.map((item) => item.name))
-      let nextIID: number = Math.max(...catalogData.flatMap((category) => category.items.map((item) => item.IID)), 0) + 1
-      let itemIIDByName = Object.fromEntries(catalogData.flatMap((category) => category.items.map((item) => [item.name, item.IID])));
-
-      let additions: trackingFormat[] = []
-      let changes: trackingFormat[] = []
-      let localCatalogData: catalogFormat[] = catalogData
-
-      for (let entry of data) {
-        // If the given category is new, add it, and then add the item itself
-        if (!categoryNames.includes(entry.category)) {
-          additions.unshift({level: "category", ID: nextCID})
-          localCatalogData.push({name: entry.category, CID: nextCID, items: []})
-          categoryCIDByName = {...categoryCIDByName, [entry.category] : nextCID}
-          categoryNames.push(entry.category)
-          nextCID++
-          
-          additions.push({level: "item", ID: nextIID})
-          localCatalogData = localCatalogData.map((category) => 
-            category.CID === categoryCIDByName[entry.category] ? 
-            {...category, items: [...category.items,
-              {
-                IID: nextIID,
-                name: entry.name,
-                low: entry.low_value,
-                high: entry.high_value
-              }]
-            }
-            : category
-          )
-          nextIID++
-
-        // If the item name is not in the catalog add the item
-        } else if (!itemNames.includes(entry.name)) {
-          additions.push({level: "item", ID: nextIID})
-          localCatalogData = localCatalogData.map((category) => 
-            category.CID === categoryCIDByName[entry.category] ? 
-            {...category, items: [...category.items,
-              {
-                IID: nextIID,
-                name: entry.name,
-                low: entry.low_value,
-                high: entry.high_value
-              }]
-            }
-            : category
-          )
-          nextIID++
-
-        // If the item name and its associated category already exist add the item to the 'change' list
-        } else {
-          changes.push({level: "item", ID: itemIIDByName[entry.name]})
-          localCatalogData = localCatalogData.map((category) => (
-            {
-              name: category.name,
-              CID: category.CID,
-              items: category.items.map((item) =>
-                item.IID === itemIIDByName[entry.name] ?
-                {
-                  IID: itemIIDByName[entry.name],
-                  name: entry.name,
-                  low: entry.low_value,
-                  high: entry.high_value
-                }
-                : item
-              )
-            }
-          ))
+        if (!sessionStorage.getItem("organizationToken")) {
+            router.replace("/");
+            return;
         }
-      }
 
-      setCatalogData(localCatalogData)
-      
-      awsInstance.post("saveCatalogAdditions", {"additions" : additions, "catalogData" : catalogData})
-      awsInstance.post("saveCatalogChanges", {"changes" : changes, "catalogData" : catalogData})
+        try {
+            setCatalogData(await openPage());
 
-      setFileStatus(`Successfully uploaded '${file.name}'`)
-      setFile(null)
-      setDisableUpload(true)
-    } catch (error) {
-      console.error("Error processing file:", error)
+        } catch (error) {
+
+            setFileStatus(
+                error instanceof Error
+                    ? error.message
+                    : "Unable to load catalog."
+            );
+
+            setReloadRequired(true);
+
+        } finally {
+            setLoading(false);
+        }
     }
-  }
+
+    loadData();
+}, [router]);
+  
+  // Tracks file selections to prevent outdated validation results.
+const fileSelectionVersion = React.useRef(0);
+
+// Reads and validates the selected upload file.
+async function handleFileChange(
+    e: React.ChangeEvent<HTMLInputElement>
+): Promise<void> {
+
+    if (loading || uploading || reloadRequired) {
+        return;
+    }
+
+    const selectionVersion = ++fileSelectionVersion.current;
+
+    const localFile = e.target.files?.[0] ?? null;
+
+    // Resets the previous file selection and validation.
+    setFile(localFile);
+    setDisableUpload(true);
+    setFileStatus("");
+
+    if (!localFile) {
+        return;
+    }
+
+    try {
+
+        let data: jsonFormat[];
+
+        // Reads the selected file according to its extension.
+        if (localFile.name.toLowerCase().endsWith(".csv")) {
+
+            data = await readCsvFile(localFile);
+
+        } else if (
+            localFile.name.toLowerCase().endsWith(".json")
+        ) {
+
+            data = await readJsonFile(localFile);
+
+        } else {
+
+            throw new Error(
+                "Only CSV and JSON files are supported."
+            );
+        }
+
+        // Ignores results from an outdated file selection.
+        if (selectionVersion !== fileSelectionVersion.current) {
+            return;
+        }
+
+        // Enables uploading only when validation succeeds.
+        setDisableUpload(verifyFileFormat(data));
+
+    } catch (error) {
+
+        if (selectionVersion !== fileSelectionVersion.current) {
+            return;
+        }
+
+        setDisableUpload(true);
+
+        setFileStatus(
+            error instanceof Error
+                ? error.message
+                : "Unable to read the selected file. Check its format."
+        );
+    }
+}
+
+// Uploads validated catalog additions and changes.
+async function uploadFile() {
+
+    // Prevents invalid or simultaneous uploads.
+    if (
+        !file ||
+        disableUpload ||
+        loading ||
+        uploading ||
+        reloadRequired ||
+        uploadInProgress.current
+    ) {
+        return;
+    }
+
+    uploadInProgress.current = true;
+    setUploading(true);
+    setDisableUpload(true);
+    setFileStatus("");
+
+    const completed: string[] = [];
+    let saveAttempted = false;
+
+    try {
+
+        // Reads the selected file again before saving.
+        let data: jsonFormat[];
+
+        if (file.name.toLowerCase().endsWith(".csv")) {
+            data = await readCsvFile(file);
+        } else if (file.name.toLowerCase().endsWith(".json")) {
+            data = await readJsonFile(file);
+        } else {
+            throw new Error("Unsupported file type.");
+        }
+
+        // Verifies the file before modifying the catalog.
+        if (verifyFileFormat(data)) {
+            return;
+        }
+
+        // Retrieves the latest catalog before preparing changes.
+        const currentCatalog = await openPage();
+
+        // Creates an independent copy of the catalog.
+        const localCatalogData: catalogFormat[] =
+            currentCatalog.map(category => ({
+                ...category,
+                items: category.items.map(item => ({
+                    ...item
+                }))
+            }));
+
+        const additions: trackingFormat[] = [];
+        const changes: trackingFormat[] = [];
+
+        // Uses negative temporary IDs for new entries.
+        // The backend assigns permanent database IDs.
+        let nextCID = Math.min(
+            0,
+            ...localCatalogData.map(category => category.CID)
+        ) - 1;
+
+        let nextIID = Math.min(
+            0,
+            ...localCatalogData.flatMap(category =>
+                category.items.map(item => item.IID)
+            )
+        ) - 1;
+
+        // Processes each row in the uploaded file.
+        for (const entry of data) {
+
+            const categoryName = entry.category.trim();
+            const itemName = entry.name.trim();
+
+            // Searches for an existing category.
+            let category = localCatalogData.find(
+                existing =>
+                    existing.name.trim().toLowerCase() ===
+                    categoryName.toLowerCase()
+            );
+
+            // Creates the category if it does not exist.
+            if (!category) {
+
+                category = {
+                    CID: nextCID--,
+                    name: categoryName,
+                    items: []
+                };
+
+                localCatalogData.push(category);
+
+                additions.push({
+                    level: "category",
+                    ID: category.CID
+                });
+            }
+
+            // Searches for an item within its category.
+            const existingItem = category.items.find(
+                item =>
+                    item.name.trim().toLowerCase() ===
+                    itemName.toLowerCase()
+            );
+
+            if (existingItem) {
+
+                // Updates existing items only when values change.
+                if (
+                    existingItem.low !== entry.low_value ||
+                    existingItem.high !== entry.high_value
+                ) {
+
+                    existingItem.low = entry.low_value;
+                    existingItem.high = entry.high_value;
+
+                    changes.push({
+                        level: "item",
+                        ID: existingItem.IID
+                    });
+                }
+
+            } else {
+
+                // Creates a new catalog item.
+                const newItem = {
+                    IID: nextIID--,
+                    name: itemName,
+                    low: entry.low_value,
+                    high: entry.high_value
+                };
+
+                category.items.push(newItem);
+
+                additions.push({
+                    level: "item",
+                    ID: newItem.IID
+                });
+            }
+        }
+
+        // Saves changes to existing items first.
+        if (changes.length > 0) {
+
+            saveAttempted = true;
+
+            await catalogRequest(
+                "saveCatalogChanges",
+                {
+                    changes,
+                    catalogData: localCatalogData
+                }
+            );
+
+            completed.push("changes");
+        }
+
+        // Saves new categories and items.
+        if (additions.length > 0) {
+
+            saveAttempted = true;
+
+            await catalogRequest(
+                "saveCatalogAdditions",
+                {
+                    additions,
+                    catalogData: localCatalogData
+                }
+            );
+
+            completed.push("additions");
+        }
+
+        // Reloads the catalog with permanent database IDs.
+        setCatalogData(await openPage());
+
+        // Reports success only after the backend confirms it.
+        if (completed.length === 0) {
+            setFileStatus("No catalog changes were necessary.");
+        } else {
+            setFileStatus(
+                `Successfully uploaded '${file.name}'.`
+            );
+        }
+
+        setFile(null);
+        setDisableUpload(true);
+
+    } catch (error) {
+
+        const message = error instanceof Error
+            ? error.message
+            : "Unable to upload the file.";
+
+        const saved = completed.length > 0
+            ? ` Confirmed saved: ${completed.join(", ")}.`
+            : "";
+
+        // Prevents retrying against potentially outdated data.
+        if (saveAttempted) {
+
+            setFileStatus(
+                `${message}${saved} ` +
+                "Some operations may have been saved. " +
+                "Reload the catalog before trying again."
+            );
+
+            setReloadRequired(true);
+
+        } else {
+
+            setFileStatus(message);
+        }
+
+        setDisableUpload(true);
+
+    } finally {
+
+        uploadInProgress.current = false;
+        setUploading(false);
+    }
+}
 
   function readJsonFile(file: Blob): Promise<jsonFormat[]> {
     return new Promise<jsonFormat[]>((resolve, reject) => {
@@ -211,78 +418,137 @@ export default function Home() {
     })
   }
 
-  function verifyFileFormat(file: jsonFormat[]): boolean {
-    let catalogItemNames = catalogData.flatMap((category) => category.items.map((item) => item.name))
-    let catalogItemCategoryMap = Object.fromEntries(catalogData.flatMap((category) => category.items.map((item) => [item.name, category.name])))
-    
-    for (let item of file) {
+// Validates uploaded data against backend catalog requirements and returns true when the upload must be disabled.
+function verifyFileFormat(file: jsonFormat[]): boolean {
 
-      // Verify the format of the passed file
-      if (typeof item.category != "string" || typeof item.name != "string" || typeof item.low_value != "number" || typeof item.high_value != "number") {
-        setFileStatus("The given file must follow the format outlined below.")
-        return true
-      }
-
-      // Verify that existing items being updated are correctly categorized
-      if (catalogItemNames.includes(item.name) && item.category != catalogItemCategoryMap[item.name]) {
-        setFileStatus(`The item '${item.name}' is categorized under '${catalogItemCategoryMap[item.name]}', not '${item.category}'.`)
-        return true
-      }
-
-      // Verify that all low values are > 0
-      if (item.low_value <= 0) {
-        setFileStatus(`${item.name}'s low_value must be greater than 0.`)
-        return true
-      }
-      
-      // Verify that all high values are > 0
-      if (item.high_value <= 0) {
-        setFileStatus(`${item.name}'s high_value must be greater than 0.`)
-        return true
-      }
-      
-      // Verify that all low values are less than or equal to their respective high values
-      if (item.low_value > item.high_value) {
-        setFileStatus(`${item.name}'s low_value must be less than or equal to its high value.`)
-        return true
-      }
+    // Rejects empty files and invalid JSON structures.
+    if (!Array.isArray(file) || file.length === 0) {
+        setFileStatus("The file must contain at least one item.");
+        return true;
     }
-    
-    // Verify that there are no duplicate item names
-    let passedNames: string[] = file.map((item) => item.name)
-    for (let i = 0; i < passedNames.length - 1; i++) {
-      for (let j = i + 1; j < passedNames.length; j++) {
-        if (passedNames[i] == passedNames[j]) {
-          setFileStatus(`The given file cannot have more than one instance of the '${passedNames[i]}' item.`)
-          return true
+
+    const seenItems = new Set<string>();
+
+    for (const item of file) {
+
+        // Validates the required fields.
+        if (
+            !item ||
+            typeof item.category !== "string" ||
+            typeof item.name !== "string" ||
+            typeof item.low_value !== "number" ||
+            typeof item.high_value !== "number"
+        ) {
+            setFileStatus(
+                "The given file must follow the required format."
+            );
+            return true;
         }
-      }
+
+        // Validates category and item names.
+        const categoryName = item.category.trim();
+        const itemName = item.name.trim();
+
+        if (
+            !categoryName ||
+            !itemName ||
+            categoryName.length > 100 ||
+            itemName.length > 100
+        ) {
+            setFileStatus(
+                "Category and item names must contain 1–100 characters."
+            );
+            return true;
+        }
+
+        // Validates whole-number fair market values.
+        if (
+            !Number.isSafeInteger(item.low_value) ||
+            !Number.isSafeInteger(item.high_value) ||
+            item.low_value < 0 ||
+            item.high_value < item.low_value ||
+            item.high_value > 9999999999
+        ) {
+            setFileStatus(
+                `Invalid value range for '${itemName}'. ` +
+                "Values must be whole numbers between 0 and " +
+                "9,999,999,999, with low value not exceeding high value."
+            );
+            return true;
+        }
+
+        // Detects duplicate items within the same category.
+        const itemKey = JSON.stringify([
+            categoryName.toLowerCase(),
+            itemName.toLowerCase()
+        ]);
+
+        if (seenItems.has(itemKey)) {
+            setFileStatus(
+                `Duplicate item '${itemName}' in '${categoryName}'.`
+            );
+            return true;
+        }
+
+        seenItems.add(itemKey);
     }
-    
-    setFileStatus("")
-    return false
-  }
+
+    // All validation checks passed.
+    setFileStatus("");
+    return false;
+}
 
   const instructionsText = `Submitting a row with a new category name or item name will result in the creation of a new category or item with that name.
                             Submitting a row with an existing category and item will change the low and high values of the existing category item.
-                            If the given low or high value are less than or equal to zero, or the low value is less than the high value, the file as a whole will be rejected.`
+                            Category and item names must contain 1–100 characters. Values must be whole numbers between 0 and 9,999,999,999. The low value must not exceed the high value. Duplicate items within the same category are not allowed. Invalid files will be rejected before uploading.`
 
   return (
-    <div className={styles.page}>
+    <div className={`${styles.page} ${styles.upload_page}`}>
       <div className={styles.nav_container} style={{zIndex: 1}}>
         <div className={styles.disabled_nav_container_a} style={{backgroundColor: "var(--nav-deselected"}}>Dashboard</div>
         <div className={styles.disabled_nav_container_a} style={{backgroundColor: "rgb(from var(--nav-selected) r g b / 0.4)"}}>Categories & Items</div>
         <div className={styles.disabled_nav_container_a} style={{backgroundColor: "var(--nav-deselected"}}>Donation Centers</div>
         <div className={styles.disabled_nav_container_a} style={{backgroundColor: "var(--nav-deselected"}}>Edit Password</div>
       </div>
-      <Link href="/item_categories" className={styles.button} style={{position: "fixed", top: "60px", right: "10px", zIndex: 0}}>Back</Link>
+      {!uploading && (
+          <Link
+              href="/item_categories"
+              className={styles.button}
+              style={{
+                  position: "fixed",
+                  top: "60px",
+                  right: "10px",
+                  zIndex: 0
+              }}
+          >
+              Back
+          </Link>
+      )}
       <h1 style={{marginTop: "20px"}}>Upload Categories and Items</h1>
       
-      <p style={{marginBottom: "0px"}}>(Not Currently Connected to the Back End)</p>
+      {loading && <p>Loading catalog...</p>}
+
+{reloadRequired && (
+    <button
+        className={styles.button}
+        onClick={() => window.location.reload()}
+    >
+        Reload Catalog
+    </button>
+)}
       <p style={{marginTop: "30px", fontSize: "12px"}}>CSV or JSON</p>
       
       <label className={styles.select_file} style={{marginTop: "4px", fontSize: "17px"}}>
-        <input type="file" accept={".csv, .json"} onChange={(e) => handleFileChange(e)} hidden/>
+        <input
+            type="file"
+            accept=".csv,.json"
+            disabled={loading || uploading || reloadRequired}
+            onChange={(e) => {
+                void handleFileChange(e);
+                e.target.value = "";
+            }}
+            hidden
+        />
         Choose File
       </label>
       
@@ -290,7 +556,22 @@ export default function Home() {
         {file && (
           <div  className={styles.page} style={{marginTop: "12px"}}>
             <p>Selected File: {file.name} ({(file.size / 1024).toFixed(2)} KB)</p>
-            <button className={styles.button} onClick={uploadFile} disabled={disableUpload} style={{marginTop: "5px", fontSize: "17px"}}>Upload File</button>
+            <button
+                className={styles.button}
+                onClick={uploadFile}
+                disabled={
+                    disableUpload ||
+                    loading ||
+                    uploading ||
+                    reloadRequired
+                }
+                style={{
+                    marginTop: "5px",
+                    fontSize: "17px"
+                }}
+            >
+                {uploading ? "Uploading..." : "Upload File"}
+            </button>
           </div>
         )}
         {fileStatus}
@@ -298,20 +579,36 @@ export default function Home() {
 
       <h3 style={{marginBottom: "5px", fontSize: "22px"}}>Example CSV Structure</h3>
       <table className={styles.sheet}>
-        <thead>
-          <tr><th>Category Name</th><th>Name</th><th>Low Value</th><th>High Value</th></tr>
-        </thead>
-        <tbody>
-          <tr><td>Clothing</td><td>Jacket</td><td>8.50</td><td>26</td></tr>
-          <tr><td>Clothing</td><td>Shirt</td><td>3</td><td>12</td></tr>
-          <tr><td>Furniture</td><td>Chest</td><td>30</td><td>82.5</td></tr>
-          <tr><td>Furniture</td><td>Chair</td><td>26.33</td><td>94</td></tr>
-        </tbody>
+          <thead>
+              <tr>
+                  <th>category</th>
+                  <th>name</th>
+                  <th>low_value</th>
+                  <th>high_value</th>
+              </tr>
+          </thead>
+          <tbody>
+              <tr><td>Clothing</td><td>Jacket</td><td>8</td><td>26</td></tr>
+              <tr><td>Clothing</td><td>Shirt</td><td>3</td><td>12</td></tr>
+              <tr><td>Furniture</td><td>Chest</td><td>30</td><td>82</td></tr>
+              <tr><td>Furniture</td><td>Chair</td><td>26</td><td>94</td></tr>
+          </tbody>
       </table>
       <br/>
       <h3 style={{fontSize: "22px"}}>JSON Files Are Formatted Similarly:</h3> 
-      <p>{'[{category: "Clothing", name: "Jacket", low_value: 8.50, high_value: 26}, ...]'}</p>
+     <p>
+        {'[{"category": "Clothing", "name": "Jacket", "low_value": 8, "high_value": 26}]'}
+    </p>
       <br/>
-      <p style={{width: "550px"}}>{instructionsText}</p>
+      <p style={{
+        width: "100%",
+        maxWidth: "750px",
+        fontSize: "14px",
+        lineHeight: "1.6",
+        textAlign: "left"
+    }}>
+        {instructionsText}
+    </p>
     </div>
-)}
+  );
+}

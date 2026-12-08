@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link"
 import styles from "../page.module.css";
 
@@ -173,6 +173,7 @@ if (
         {session ? (
           <>
             <h1> Signed in as {session.name} </h1>
+            <DonationCenterInventory token={session.token} />
             <button
               type="button"
               onClick={removeDonationCenter}
@@ -210,5 +211,125 @@ if (
         )}
       </main>
     </div>
+  );
+}
+
+// inventory row returned by api or null
+type InventoryItem = {
+  categoryItemID: number | null;
+  itemName: string | null;
+  value: number | null;
+};
+// The request returns a page of items or an error
+type InventoryResult = | {items: InventoryItem[]; hasNextPage: boolean} | {error: string };
+
+const inventoryPageSize = 10;
+
+function DonationCenterInventory({token}: {token:string}) {
+  const [page, setPage] = useState(1);
+  //null means page loading
+  const [result, setResult] = useState<InventoryResult | null>(null);
+  const apiURL = process.env.NEXT_PUBLIC_DONAZION_API_URL;
+
+  // load inventory when signed in view opens or page changes
+  useEffect(() => {
+    if (!apiURL) return;
+  
+    const controller = new AbortController();
+
+    // build url query string 
+    const query = new URLSearchParams({
+      page: String(page),
+      pageSize: String(inventoryPageSize),
+    });
+
+    async function loadInventory() {
+      // send login token for identification
+      try {
+        const response = await fetch(`${apiURL}/listInventory?${query}`, {
+          headers: {Authorization: `Bearer ${token}`},
+          signal: controller.signal,
+        });
+        const data = await response.json().catch(() => null);
+
+        // ignore response if already moved on
+        if (controller.signal.aborted) return;
+
+        if (!response.ok) {
+          setResult({error: data?.error || "Could not load inventory"});
+          return;
+        }
+
+        // check for fields needed by the table and next button
+        if (!Array.isArray(data?.items) || typeof data.hasNextPage !== "boolean") {
+          setResult({ error: "Inventory API returned an unexpected response"});
+          return;
+        }
+
+        setResult({items: data.items, hasNextPage: data.hasNextPage});
+
+      } catch {
+
+        if (!controller.signal.aborted) {
+          setResult({error: "Could not reach inventory API"});
+        }
+      }
+    }
+
+    void loadInventory();
+
+    return () => controller.abort();
+  }, [apiURL, page, token]);
+
+  function goToPage(nextPage:number) {
+    //clear old rows 
+    setResult(null);
+    setPage(nextPage);
+  }
+
+  return (
+    <section aria-label="Donation center inventory">
+      <h2> Inventory</h2>
+
+      {!apiURL ? (
+        <p role="status">Donation center API URL is missing</p>
+      ) : result === null ? ( <p role="status"> Loading inventoty </p>
+      ) : "error" in result ? ( <p role="status">{result.error}</p>
+      ) : result.items.length === 0 ? ( <p role="status"> {page === 1 ? "No donated items in inventory" : "No items on this page" } </p>
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Catalog item ID</th>
+              <th scope="col">Item</th>
+              <th scope="col">Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            {result.items.map((item, index) => (
+              <tr key={index}>
+                <td>{item.categoryItemID ?? "Unavailible"}</td>
+                <td>{item.itemName ?? "Unavailible"}</td>
+                <td>{item.value ?? "Unavailible"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      <button
+        type="button"
+        onClick={() => goToPage(page - 1)}
+        disabled={page === 1 || result === null}>
+          Previous
+        </button>
+        <span> Page {page} </span>
+        <button
+          type="button"
+          onClick={() => goToPage(page + 1)}
+          disabled={!result || "error" in result || !result.hasNextPage}>
+          Next
+          </button> 
+    </section>
   );
 }

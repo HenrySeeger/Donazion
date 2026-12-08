@@ -19,10 +19,50 @@ export default function PrepareBox(props: {
   onAdd: () => void
   onRemove: (boxItemID: number) => void
   onCancel: () => void
+  completing: boolean // a Complete donation request is in flight
+  receipt: Box | null // the box that was just donated, if any
+  onComplete: () => void
+  onDismissReceipt: () => void
 }) {
   const [category, setCategory] = React.useState('')
 
   const cell = { border: '1px solid gray', padding: '6px 12px', textAlign: 'left' as const }
+
+  // A donation was just recorded
+  if (props.receipt != null && props.receipt.center != null && props.box.center == null) {
+    const donated = props.receipt.boxItems
+    const total = donated.reduce((sum, entry) => sum + entry.donorValue, 0)
+    return (
+      <div>
+        <h1>Donation recorded</h1>
+        <p>
+          Thank you. Your box for <b>{props.receipt.center.name}</b>, {props.receipt.center.address}, has been recorded.
+        </p>
+        <table style={{ borderCollapse: 'collapse', marginTop: '10px' }}>
+          <thead>
+            <tr>
+              <th style={cell}>Item</th>
+              <th style={cell}>Category</th>
+              <th style={cell}>Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            {donated.map((entry) => <tr key={entry.boxItemID}>
+              <td style={cell}>{entry.item.itemName}</td>
+              <td style={cell}>{entry.item.categoryName}</td>
+              <td style={cell}>{money(entry.donorValue)}</td>
+            </tr>)}
+          </tbody>
+        </table>
+        <p>
+          <b>{donated.length} {donated.length === 1 ? 'item' : 'items'}</b>, fair market value <b>{money(total)}</b>
+        </p>
+        <p>
+          <Link href="/donation_centers" onClick={props.onDismissReceipt}>Start another box</Link>
+        </p>
+      </div>
+    )
+  }
 
   if (props.box.center == null) {
     return (
@@ -117,8 +157,10 @@ export default function PrepareBox(props: {
         <b>{props.itemCount} {props.itemCount === 1 ? 'item' : 'items'}</b>, fair market value <b>{money(props.totalValue)}</b>
       </p>
 
-      <button onClick={props.onCancel}>Cancel box</button>{' '}
-      <button disabled title="Complete Box Donation is not available yet">Complete donation</button>
+      <button disabled={props.completing} onClick={props.onCancel}>Cancel box</button>{' '}
+      <button disabled={props.itemCount === 0 || props.completing} onClick={props.onComplete}>
+        {props.completing ? 'Completing...' : 'Complete donation'}
+      </button>
     </div>
   )
 }

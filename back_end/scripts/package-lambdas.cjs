@@ -12,7 +12,11 @@ const functions = [
     'listDonationCenters',
     'registerDonationCenter',
     'loginDonationCenter',
-    'mapDonationCenters'
+    'mapDonationCenters',
+    'loginDonationCenter',
+    'mapDonationCenters',
+    'listCategoryItems',
+    'completeBoxDonation'
 ];
 
 async function main() {
@@ -58,8 +62,7 @@ async function main() {
         console.log(`Completed ${name}`);
     }
 
-    console.log('All seven Iteration 1 functions packaged.');
-}
+    console.log(`All ${functions.length} functions packaged.`);}
 
 main().catch(error => {
     console.error(error);

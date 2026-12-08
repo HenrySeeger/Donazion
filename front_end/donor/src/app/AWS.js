@@ -40,5 +40,17 @@ mockAwsInstance.onPost('/listDonationCenters').reply(200, {
   body: JSON.stringify(manyCenters)
 })
 
+mockAwsInstance.onPost('/completeBoxDonation').reply((config) => {
+  const { donationCenterName, items } = JSON.parse(config.data)
+  if (!donationCenterName || !Array.isArray(items) || items.length === 0) {
+    return [200, { statusCode: 400, body: JSON.stringify({ error: 'The box is empty.' }) }]
+  }
+  return [200, { statusCode: 200, body: JSON.stringify({
+    donationCenterName: donationCenterName,
+    itemCount: items.length,
+    totalValue: items.reduce((total, item) => total + item.value, 0)
+  }) }]
+})
+
 // Disable mock responses and use the live AWS API.
-mockAwsInstance.restore()
+ mockAwsInstance.restore()

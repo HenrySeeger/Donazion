@@ -70,7 +70,7 @@ export class BackEndStack extends cdk.Stack {
     const catalogItemsResource = donazionResource.addResource('catalogItems')
 
     // Donor
-// Deferred until Iteration 2:     const listCategoryItemsResource = donazionResource.addResource('listCategoryItems')
+    const listCategoryItemsResource = donazionResource.addResource('listCategoryItems')
     const mapDonationCentersResource = donazionResource.addResource('mapDonationCenters')
     const searchDonationCentersByWishlistResource = donazionResource.addResource('searchDonationCentersByWishlist')
     const prepareBoxResource = donazionResource.addResource('prepareBox')
@@ -640,37 +640,53 @@ export class BackEndStack extends cdk.Stack {
     const completeBoxDonation_fn = new lambdaNodejs.NodejsFunction(this, 'completeBoxDonationFunction', {
       runtime: lambda.Runtime.NODEJS_22_X,
       handler: 'completeBoxDonation.handler',
-      code: lambda.Code.fromAsset(path.join(__dirname, '..', 'lambda-assets', 'preserved', 'completeBoxDonationFunction24E5FEAD.zip')),
+      code: lambda.Code.fromAsset(path.join(__dirname, '..', 'lambda-assets', 'completeBoxDonation')),
       vpc: vpc,
 
       securityGroups: [securityGroup],
-        timeout: Duration.seconds(3),
-        memorySize: 128,
+        timeout: Duration.seconds(15),
+        memorySize: 256,
+        environment: {
+            DB_HOST: process.env.DB_HOST!,
+            DB_PORT: process.env.DB_PORT!,
+            DB_USER: process.env.DB_USER!,
+            DB_NAME: process.env.DB_NAME!,
+            DB_CA_PATH: '/var/task/certs/global-bundle.pem',
+        },
     })
+    // Allows Complete Box Donation to retrieve the database password.
+    completeBoxDonation_fn.addToRolePolicy(new iam.PolicyStatement({
+        actions: ['ssm:GetParameter'],
+        resources: [
+            `arn:aws:ssm:${this.region}:${this.account}:parameter/donazion/prod/DB_PASSWORD`
+        ]
+    }));
     completeBoxDonationResource.addMethod('POST', new apigw.LambdaIntegration(completeBoxDonation_fn, integration_parameters), response_parameters)
 
-/* Deferred until Iteration 2
     const listCategoryItems_fn = new lambdaNodejs.NodejsFunction(this, 'listCategoryItemsFunction', {
       runtime: lambda.Runtime.NODEJS_22_X,
       handler: 'listCategoryItems.handler',
-      code: lambda.Code.fromAsset(path.join(__dirname, 'listCategoryItems')),
+      code: lambda.Code.fromAsset(path.join(__dirname, '..', 'lambda-assets', 'listCategoryItems')),
       vpc: vpc,
-      environment: {
-          RDS_USER: process.env.RDS_USER!,
-          RDS_PASSWORD: process.env.RDS_PASSWORD!,
-          RDS_DATABASE: process.env.RDS_DATABASE!,
-          RDS_HOST: process.env.RDS_HOST!
-        },
-      securityGroups: [securityGroup],
-      timeout: Duration.seconds(3),
-    })
-    listCategoryItemsResource.addMethod('POST', new apigw.LambdaIntegration(listCategoryItems_fn, integration_parameters), response_parameters)
-*/
-    // The code that defines your stack goes here
 
-    // example resource
-    // const queue = new sqs.Queue(this, 'BackEndQueue', {
-    //   visibilityTimeout: cdk.Duration.seconds(300)
-    // });
+      securityGroups: [securityGroup],
+        timeout: Duration.seconds(15),
+        memorySize: 256,
+        environment: {
+            DB_HOST: process.env.DB_HOST!,
+            DB_PORT: process.env.DB_PORT!,
+            DB_USER: process.env.DB_USER!,
+            DB_NAME: process.env.DB_NAME!,
+            DB_CA_PATH: '/var/task/certs/global-bundle.pem',
+        },
+    })
+    // Allows the category item list to retrieve the database password.
+    listCategoryItems_fn.addToRolePolicy(new iam.PolicyStatement({
+        actions: ['ssm:GetParameter'],
+        resources: [
+            `arn:aws:ssm:${this.region}:${this.account}:parameter/donazion/prod/DB_PASSWORD`
+        ]
+    }));
+    listCategoryItemsResource.addMethod('POST', new apigw.LambdaIntegration(listCategoryItems_fn, integration_parameters), response_parameters)
   }
 }

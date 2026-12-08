@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { BoxModel, DonationCenter, Item } from './box'
+import { BoxModel, DonationCenter, Item, buildDonationRequest} from './box'
 
 const center: DonationCenter = { name: 'Elm Park Community Closet', address: '12 Elm St, Worcester, MA 01609' }
 const otherCenter: DonationCenter = { name: 'Main South Donation Hub', address: '804 Main St, Worcester, MA 01610' }
@@ -156,6 +156,30 @@ describe('BoxModel', () => {
             expect(model.loadBox({ center: null, boxItems: [{ boxItemID: 1, item: coat, donorValue: 20 }] })).toBe(false)
             expect(model.loadBox(null as never)).toBe(false)
             expect(model.hasBox()).toBe(false)
+        })
+    })
+
+    describe('building the donation request', () => {
+        it('returns null when there is no box or the box is empty', () => {
+            expect(buildDonationRequest(model.getBox())).toBeNull()
+            model.startBox(center)
+            expect(buildDonationRequest(model.getBox())).toBeNull()
+        })
+
+        it('sends the center name and one entry per item, duplicates included', () => {
+            model.startBox(center)
+            model.addItem(coat, 20)
+            model.addItem(coat, 35)
+            model.addItem(blanket, 10)
+
+            expect(buildDonationRequest(model.getBox())).toEqual({
+                donationCenterName: center.name,
+                items: [
+                    { iid: coat.iid, value: 20 },
+                    { iid: coat.iid, value: 35 },
+                    { iid: blanket.iid, value: 10 },
+                ],
+            })
         })
     })
 

@@ -22,6 +22,22 @@ export interface Box {
     boxItems: BoxItem[]
 }
 
+// What Complete Box Donation sends to the server: the center and, per entry, the catalog item and its value.
+export interface DonationRequest {
+    donationCenterName: string
+    items: { iid: number, value: number }[]
+}
+
+export function buildDonationRequest(box: Box): DonationRequest | null {
+    if (box.center == null || box.boxItems.length === 0)
+        return null
+
+    return {
+        donationCenterName: box.center.name,
+        items: box.boxItems.map(i => ({ iid: i.item.iid, value: i.donorValue })),
+    }
+}
+
 export class BoxModel {
     private nextID = 1
     private box: Box = {

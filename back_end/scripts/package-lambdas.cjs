@@ -14,6 +14,7 @@ const functions = [
     'loginDonationCenter',
     'mapDonationCenters',
     'removeDonationCenter',
+    'listInventory',
     "catalogItems",
     "saveCatalogAdditions",
     "saveCatalogDeletions",

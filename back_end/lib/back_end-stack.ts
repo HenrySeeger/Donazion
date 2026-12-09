@@ -547,7 +547,7 @@ export class BackEndStack extends cdk.Stack {
       code: lambda.Code.fromAsset(path.join(__dirname, '..', 'lambda-assets', 'listInventory')),
       vpc: vpc,
       securityGroups: [securityGroup],
-      timeout: Duration.seconds(3),
+      timeout: Duration.seconds(7),
       memorySize: 128,
       environment: {
         DB_HOST: process.env.DB_HOST!,

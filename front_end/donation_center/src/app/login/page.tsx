@@ -169,15 +169,16 @@ if (
 
   return (
     <div className={styles.page}>
-      <main  className={styles.main}>
+      <main className={`${styles.main} ${session ? styles.signedIn : ""}`}>
         {session ? (
           <>
             <h1> Signed in as {session.name} </h1>
             <DonationCenterInventory token={session.token} />
             <button
+              className={styles.removeButton}
               type="button"
               onClick={removeDonationCenter}
-              disabled={isSubmitting} >
+              disabled={isSubmitting}>
 
               {isSubmitting ? "Removing..." : "Remove Donation Center"}
             </button>
@@ -250,13 +251,33 @@ function DonationCenterInventory({token}: {token:string}) {
           headers: {Authorization: `Bearer ${token}`},
           signal: controller.signal,
         });
-        const data = await response.json().catch(() => null);
+        const payload = await response.json().catch(() => null);
 
-        // ignore response if already moved on
+        // Ignore responses from cancelled requests.
         if (controller.signal.aborted) return;
 
-        if (!response.ok) {
-          setResult({error: data?.error || "Could not load inventory"});
+        // Support both direct and wrapped Lambda responses.
+        const data =
+          typeof payload?.body === "string"
+            ? JSON.parse(payload.body)
+            : payload?.body ?? payload;
+
+        const statusCode = Number(
+          payload?.statusCode ?? response.status
+        );
+
+        // Check both HTTP and Lambda status codes.
+        if (
+          !response.ok ||
+          !Number.isInteger(statusCode) ||
+          statusCode < 200 ||
+          statusCode >= 300
+        ) {
+          setResult({
+            error: data?.error ||
+              data?.message ||
+              "Could not load inventory"
+          });
           return;
         }
 
@@ -288,16 +309,18 @@ function DonationCenterInventory({token}: {token:string}) {
   }
 
   return (
-    <section aria-label="Donation center inventory">
+   <section
+      className={styles.inventory}
+      aria-label="Donation center inventory">
       <h2> Inventory</h2>
 
       {!apiURL ? (
         <p role="status">Donation center API URL is missing</p>
-      ) : result === null ? ( <p role="status"> Loading inventoty </p>
+      ) : result === null ? ( <p role="status"> Loading inventory </p>
       ) : "error" in result ? ( <p role="status">{result.error}</p>
       ) : result.items.length === 0 ? ( <p role="status"> {page === 1 ? "No donated items in inventory" : "No items on this page" } </p>
       ) : (
-        <table>
+        <table className={styles.inventoryTable}>
           <thead>
             <tr>
               <th scope="col">Catalog item ID</th>
@@ -308,28 +331,39 @@ function DonationCenterInventory({token}: {token:string}) {
           <tbody>
             {result.items.map((item, index) => (
               <tr key={index}>
-                <td>{item.categoryItemID ?? "Unavailible"}</td>
-                <td>{item.itemName ?? "Unavailible"}</td>
-                <td>{item.value ?? "Unavailible"}</td>
+                <td>{item.categoryItemID ?? "Unavailable"}</td>
+                <td>{item.itemName ?? "Unavailable"}</td>
+                <td>
+                  {item.value === null
+                    ? "Unavailable"
+                    : item.value.toLocaleString("en-US", {
+                        style: "currency",
+                        currency: "USD",
+                      })}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
 
-      <button
-        type="button"
-        onClick={() => goToPage(page - 1)}
-        disabled={page === 1 || result === null}>
+      <div className={styles.pagination}>
+        <button
+          type="button"
+          onClick={() => goToPage(page - 1)}
+          disabled={page === 1 || result === null}>
           Previous
         </button>
-        <span> Page {page} </span>
+
+        <span>Page {page}</span>
+
         <button
           type="button"
           onClick={() => goToPage(page + 1)}
           disabled={!result || "error" in result || !result.hasNextPage}>
           Next
-          </button> 
+        </button>
+      </div>
     </section>
   );
 }

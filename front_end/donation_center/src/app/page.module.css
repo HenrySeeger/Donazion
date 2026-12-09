@@ -148,3 +148,122 @@ a.secondary {
   padding: 0.1em 0.4em;
   border-radius: 6px;
 }
+
+/* Signed-in donation center layout */
+.signedIn {
+  justify-content: flex-start;
+  gap: 32px;
+  padding: 48px 40px;
+  color: var(--text-primary);
+}
+
+.signedIn h1 {
+  font-size: 28px;
+  font-weight: 600;
+}
+
+/* Inventory section */
+.inventory {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.inventory h2 {
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.inventoryTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.inventoryTable th,
+.inventoryTable td {
+  padding: 12px 16px;
+  text-align: left;
+  border-bottom: 1px solid var(--button-secondary-border);
+}
+
+.inventoryTable th {
+  background-color: var(--background);
+  font-weight: 600;
+}
+
+.inventoryTable th:last-child,
+.inventoryTable td:last-child {
+  text-align: right;
+}
+
+/* Pagination controls */
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.pagination button {
+  padding: 8px 18px;
+  border: 1px solid var(--button-secondary-border);
+  border-radius: 6px;
+  background: var(--foreground);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.pagination button:not(:disabled):hover {
+  background: var(--button-secondary-hover);
+}
+
+.pagination button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Donation center deactivation */
+.removeButton {
+  padding: 10px 18px;
+  border: 1px solid #dc2626;
+  border-radius: 6px;
+  background: transparent;
+  color: #dc2626;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.removeButton:not(:disabled):hover {
+  background: #dc2626;
+  color: white;
+}
+
+.removeButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Responsive inventory layout */
+@media (max-width: 600px) {
+  .signedIn {
+    padding: 32px 16px;
+    gap: 24px;
+  }
+
+  .signedIn h1 {
+    font-size: 22px;
+  }
+
+  .inventoryTable th,
+  .inventoryTable td {
+    padding: 8px;
+    font-size: 13px;
+  }
+
+  .pagination {
+    gap: 10px;
+  }
+}

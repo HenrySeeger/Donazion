@@ -1,4 +1,3 @@
-import mysql from 'mysql2'
 import { createHmac } from "node:crypto"
 import jwt from "jsonwebtoken"
 import {pool } from "./connection.mjs"
@@ -15,9 +14,9 @@ const respond = (statusCode, data) => ({
 })
 
 // reuse verifies user logs in with a valid donation center
-export const handler = async (event) => {
+export const handler = async (event = {}) => {
   const loginRequired = respond(
-    400,
+    401,
     {error: "Login with active donation center account"}
   )
 
@@ -41,7 +40,7 @@ export const handler = async (event) => {
   ) {
     return respond(
       400, {
-        error: "Page must be a positive integer and page size bust be between 1-100"
+        error: "Page must be a positive integer and page size must be between 1 and 100"
       }
     )
   }
@@ -147,8 +146,8 @@ export const handler = async (event) => {
       page, pageSize,
       hasNextPage: items.length > pageSize
     })
-    } catch {
-      // return unexpected error otherwise
+    } catch (error) {
+      console.error("Could not load inventory:", error)
       return respond(500, {error: "Could not load inventory"})
     }
 }

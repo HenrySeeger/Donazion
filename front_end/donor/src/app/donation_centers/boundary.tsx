@@ -11,6 +11,8 @@ export default function DonationCenterList(props: {
   donationCenters: DonationCenter[]
   errorMessage: string
   hasLoaded: boolean
+  boxCenter: DonationCenter | null // center of the box in progress, if any
+  onPrepareBox: (center: DonationCenter) => void
 }) {
   const [pageNum, setPageNum] = React.useState(1)
 
@@ -19,6 +21,10 @@ export default function DonationCenterList(props: {
   const pageCount = Math.max(1, Math.ceil(count / PAGE_SIZE))
   const first = (pageNum - 1) * PAGE_SIZE
   const visible = props.donationCenters.slice(first, first + PAGE_SIZE)
+
+  function isBoxCenter(dc: DonationCenter) {
+    return props.boxCenter != null && props.boxCenter.name === dc.name && props.boxCenter.address === dc.address
+  }
 
   return (
     <div>
@@ -46,7 +52,15 @@ export default function DonationCenterList(props: {
               {visible.map((dc, index) => <tr key={first + index}>
                 <td style={cell}>{dc.name}</td>
                 <td style={cell}>{dc.address}</td>
-                <td style={cell}><button disabled title="Prepare Box is not available yet">Prepare box</button></td>
+                <td style={cell}>
+                  <button
+                    disabled={props.boxCenter != null && !isBoxCenter(dc)}
+                    title={props.boxCenter != null && !isBoxCenter(dc) ? 'Finish or cancel your current box first' : ''}
+                    onClick={() => props.onPrepareBox(dc)}
+                  >
+                    {isBoxCenter(dc) ? 'Continue box' : 'Prepare box'}
+                  </button>
+                </td>
               </tr>)}
             </tbody>
           </table>

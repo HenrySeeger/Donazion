@@ -22,9 +22,9 @@ mockAwsInstance.onPost('/searchDonationCentersByWishlist').reply((config) => {
 mockAwsInstance.onPost('/catalogItems').reply(200, {
   statusCode: 200,
   body: JSON.stringify({ items: [
-    { iid: 9002, itemName: 'TEST Blanket', categoryName: 'TEST Clothing' },
-    { iid: 9001, itemName: 'TEST Winter Coat', categoryName: 'TEST Clothing' },
-    { iid: 9003, itemName: 'TEST Coffee Maker', categoryName: 'TEST Appliances' },
+    { iid: 9002, itemName: 'TEST Blanket', categoryName: 'TEST Clothing', lowerPriceValue: 5, upperPriceValue: 20 },
+    { iid: 9001, itemName: 'TEST Winter Coat', categoryName: 'TEST Clothing', lowerPriceValue: 10, upperPriceValue: 40 },
+    { iid: 9003, itemName: 'TEST Coffee Maker', categoryName: 'TEST Appliances', lowerPriceValue: 8, upperPriceValue: 30 },
   ] })
 })
 
@@ -40,5 +40,17 @@ mockAwsInstance.onPost('/listDonationCenters').reply(200, {
   body: JSON.stringify(manyCenters)
 })
 
+mockAwsInstance.onPost('/completeBoxDonation').reply((config) => {
+  const { donationCenterName, items } = JSON.parse(config.data)
+  if (!donationCenterName || !Array.isArray(items) || items.length === 0) {
+    return [200, { statusCode: 400, body: JSON.stringify({ error: 'The box is empty.' }) }]
+  }
+  return [200, { statusCode: 200, body: JSON.stringify({
+    donationCenterName: donationCenterName,
+    itemCount: items.length,
+    totalValue: items.reduce((total, item) => total + item.value, 0)
+  }) }]
+})
+
 // Disable mock responses and use the live AWS API.
-mockAwsInstance.restore()
+ mockAwsInstance.restore()

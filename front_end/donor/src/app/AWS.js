@@ -19,7 +19,7 @@ mockAwsInstance.onPost('/searchDonationCentersByWishlist').reply((config) => {
   return [200, { statusCode: 200, body: JSON.stringify({ donationCenters: centersByItem[iid] ?? [] }) }]
 })
 
-mockAwsInstance.onPost('/listCategoryItems').reply(200, {
+mockAwsInstance.onPost('/catalogItems').reply(200, {
   statusCode: 200,
   body: JSON.stringify({ items: [
     { iid: 9002, itemName: 'TEST Blanket', categoryName: 'TEST Clothing', lowerPriceValue: 5, upperPriceValue: 20 },

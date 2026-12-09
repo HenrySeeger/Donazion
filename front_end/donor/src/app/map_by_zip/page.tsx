@@ -62,7 +62,7 @@ export default function MapByZipPage() {
 
       setMapData(result)
     } catch (error) {
-      console.error('ZIP code search failed:', error)
+      console.warn('ZIP code search failed:', error)
       setErrorMessage(
         error instanceof Error
           ? error.message

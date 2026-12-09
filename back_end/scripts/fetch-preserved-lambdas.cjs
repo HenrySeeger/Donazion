@@ -26,8 +26,8 @@ function getHash(file) {
         .digest('base64');
 }
 
-if (manifest.length !== 16) {
-    throw new Error('Expected 16 preserved Lambda assets');
+if (manifest.length !== 11) {
+    throw new Error('Expected 11 preserved Lambda assets');
 }
 
 for (const entry of manifest) {
@@ -69,4 +69,4 @@ for (const entry of manifest) {
     }
 }
 
-console.log('All 16 preserved Lambda assets verified.');
+console.log(`All ${manifest.length} preserved Lambda assets verified.`);

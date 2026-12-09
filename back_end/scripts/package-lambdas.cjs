@@ -13,8 +13,12 @@ const functions = [
     'registerDonationCenter',
     'loginDonationCenter',
     'mapDonationCenters',
-    'loginDonationCenter',
-    'mapDonationCenters',
+    'removeDonationCenter',
+    'listInventory',
+    'catalogItems',
+    'saveCatalogAdditions',
+    'saveCatalogDeletions',
+    'saveCatalogChanges',
     'listCategoryItems',
     'completeBoxDonation'
 ];
@@ -62,7 +66,8 @@ async function main() {
         console.log(`Completed ${name}`);
     }
 
-    console.log(`All ${functions.length} functions packaged.`);}
+    console.log(`All ${functions.length} Lambda functions packaged.`);
+}
 
 main().catch(error => {
     console.error(error);

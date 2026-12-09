@@ -107,6 +107,27 @@
   text-decoration: none;  
 }
 
+.sheet {
+  border-collapse: collapse;
+}
+
+.sheet th, .sheet td {
+  border: solid 1px #808080;
+  padding: 8px 12px
+}
+
+.select_file {
+  color: #fff;
+  background-color: #b8b8b8;
+  border-top: 3px solid #e0e0e0;
+  border-right: 3px solid #696969;
+  border-bottom: 3px solid #808080;
+  border-left: 3px solid #f6f6f6;
+  border-radius: 5px;
+  padding: 1px 4px;
+  cursor: pointer;
+}
+
 @media (hover: hover) and (pointer: fine) {
     .nav_container a:hover {
       --nav-deselected: #e2f3f8;
@@ -188,4 +209,52 @@
     border-left: solid 3px #acacac;
     color: #b3b3b3
   }
+}
+
+/* Upload page appearance */
+.upload_page {
+  justify-content: flex-start;
+  padding: 65px 24px 30px;
+  gap: 4px;
+}
+
+.upload_page .select_file {
+  background-color: #25647d;
+  color: white;
+  border: 1px solid #25647d;
+  border-radius: 6px;
+  padding: 10px 24px;
+  font-weight: 500;
+}
+
+.upload_page .select_file:hover {
+  background-color: #1b4d61;
+}
+
+.upload_page .sheet {
+  border: 1px solid #a0a0a0;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.upload_page .sheet th {
+  background-color: #e2f3f8;
+  color: #17212b;
+}
+
+.upload_page .sheet th,
+.upload_page .sheet td {
+  padding: 10px 18px;
+}
+
+.upload_page .button {
+  border: 1px solid #a0a0a0;
+  border-radius: 6px;
+  padding: 8px 16px;
+  font-size: 16px;
+}
+
+.upload_page .button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }

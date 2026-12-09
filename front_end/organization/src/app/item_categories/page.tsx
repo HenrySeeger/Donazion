@@ -4,7 +4,7 @@ import styles from "../page.module.css";
 import Nav from "../page_navigation";
 import CategoriesTable from "./boundary";
 import Link from 'next/link';
-import { awsInstance } from '../AWS';
+import { catalogRequest } from '../catalogApi';
 
 export interface jsonFormat {
   name: string;
@@ -79,26 +79,51 @@ let test_input: jsonFormat[] = [
 
 export default function Home() {
   const [catalogData, setCatalogData] = React.useState<jsonFormat[]>([])
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState("");
   
   async function openPage(): Promise<jsonFormat[]> {
-    const response = await awsInstance.get("catalogItems");
-    return response.data;
-  }
+    const response = await catalogRequest<{
+        categories: jsonFormat[]
+    }>("catalogItems");
+
+    return response.categories;
+}
   
   React.useEffect(() => {
     async function loadData() {
-      setCatalogData(await openPage())
+        try {
+            setCatalogData(await openPage());
+        } catch (error) {
+            setError(
+                error instanceof Error
+                    ? error.message
+                    : "Unable to load catalog."
+            );
+        } finally {
+            setLoading(false);
+        }
     }
-    loadData()
-  }, [])
+
+    loadData();
+}, []);
 
   return (
     <div className={styles.page}>
       <Nav current_page="item categories"/>
       <Link href="/edit_item_categories" className={styles.button} style={{position: "absolute", top: "60px", right: "10px", zIndex: 0}}>Edit Categories and Items</Link>
-      <button className={styles.button} style={{position: "absolute", top: "100px", right: "10px", zIndex: 0}}>Upload Items</button>
+      <Link href="/upload_item_categories" className={styles.button} style={{position: "absolute", top: "100px", right: "10px", zIndex: 0}}>Upload Items</Link>
       <h1 style={{marginTop: 0, marginBottom: "0px"}}>Categories and Items</h1>
-      <p style={{marginTop: 0, marginBottom: "30px"}}>(Not Currently Connected to the Back End)</p>
-      <CategoriesTable categoriesJSON={catalogData}></CategoriesTable>
+      {loading && <p>Loading catalog...</p>}
+
+  {error && (
+      <p role="alert" style={{color: "red"}}>
+          {error}
+      </p>
+  )}
+
+  {!loading && !error && (
+      <CategoriesTable categoriesJSON={catalogData}/>
+  )}
     </div>
 )}

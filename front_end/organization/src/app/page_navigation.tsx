@@ -2,7 +2,7 @@ import styles from "./page.module.css";
 import Link from 'next/link'
 
 export default function Nav(props: {current_page: string}) {
-  let page = props.current_page
+  const page = props.current_page
   return (
     <div className={styles.nav_container} style={{zIndex: 1}}>
       <Link href="/dashboard" style={{backgroundColor: page == "dashboard" ? "var(--nav-selected)" : "var(--nav-deselected"}}>Dashboard</Link>

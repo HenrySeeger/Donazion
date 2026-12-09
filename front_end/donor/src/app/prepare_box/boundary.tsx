@@ -1,6 +1,7 @@
 import React from 'react'
 import Link from 'next/link'
 import { Box, Item } from '../../model/box'
+import { downloadReceiptPdf } from './receiptPdf'
 
 function money(value: number) {
   return '$' + value.toFixed(2)
@@ -22,10 +23,14 @@ export default function PrepareBox(props: {
   onCancel: () => void
   completing: boolean // a Complete donation request is in flight
   receipt: Box | null // the box that was just donated, if any
+  receiptDate: Date | null // when the donation was completed
   onComplete: () => void
   onDismissReceipt: () => void
 }) {
   const [category, setCategory] = React.useState('')
+
+  // Displays an error if the receipt cannot be downloaded.
+  const [receiptError, setReceiptError] = React.useState('')
 
   const cell = { border: '1px solid gray', padding: '6px 12px', textAlign: 'left' as const }
 
@@ -58,7 +63,33 @@ export default function PrepareBox(props: {
         <p>
           <b>{donated.length} {donated.length === 1 ? 'item' : 'items'}</b>, fair market value <b>{money(total)}</b>
         </p>
-        <p>
+        {/* Allow the donor to download the completed donation receipt. */}
+        <button
+          disabled={props.receiptDate == null}
+          onClick={() => {
+            if (props.receipt == null || props.receiptDate == null)
+              return
+
+            try {
+              setReceiptError('')
+              downloadReceiptPdf(
+                props.receipt,
+                props.receiptDate
+              )
+            } catch (error) {
+              console.error('Unable to generate receipt:', error)
+              setReceiptError(
+                'Unable to download the receipt. Please try again.'
+              )
+            }
+          }}
+        >
+          Download PDF Receipt
+        </button>
+
+        {receiptError !== '' && (
+          <p role="alert">{receiptError}</p>
+        )}        <p>
           <Link href="/donation_centers" onClick={props.onDismissReceipt}>Start another box</Link>
         </p>
       </div>

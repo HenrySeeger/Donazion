@@ -3,7 +3,7 @@
 import React from 'react';
 import styles from "./page.module.css";
 import { useRouter } from 'next/navigation';
-import { awsInstance } from './AWS';
+import { loginOrganization } from './loginApi';
 
 export default function Home() {
   const router = useRouter();
@@ -13,12 +13,17 @@ export default function Home() {
   const [error, setError] = React.useState("");
   const [loading, setLoading] = React.useState(false);
 
-  // Handles Organization login.
-  async function login(event: React.FormEvent<HTMLFormElement>) {
+    // Handles Organization login.
+  async function login(
+    event: React.FormEvent<HTMLFormElement>
+  ) {
     event.preventDefault();
+
+    // Prevent repeated login submissions.
+    if (loading) return;
+
     setError("");
 
-    // Validates the Organization ID.
     const id = Number(orgID);
 
     if (!Number.isSafeInteger(id) || id <= 0) {
@@ -26,35 +31,36 @@ export default function Home() {
       return;
     }
 
+    if (password === "") {
+      setError("Please enter your password.");
+      return;
+    }
+
     setLoading(true);
 
     try {
-      // Sends the login credentials to AWS.
-      const response = await awsInstance.post("loginOrganization", {
-        orgID: id,
-        password: password
-      });
+      const token = await loginOrganization(
+        id,
+        password
+      );
 
-      const result = typeof response.data.body === "string"
-        ? JSON.parse(response.data.body)
-        : response.data;
+      // Stores the token only after successful authentication.
+      sessionStorage.setItem(
+        "organizationToken",
+        token
+      );
 
-      const statusCode = response.data.statusCode ?? response.status;
+      setPassword("");
 
-      // Checks whether login was successful.
-      if (statusCode !== 200 || typeof result.token !== "string") {
-        setError(result.message || "Login failed.");
-        return;
-      }
+      router.replace("/dashboard");
 
-      // Stores the authentication token for this browser session.
-      sessionStorage.setItem("organizationToken", result.token);
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Unable to log in. Please try again."
+      );
 
-      // Opens the Organization dashboard.
-      router.push("/dashboard");
-
-    } catch {
-      setError("Unable to log in. Please try again.");
     } finally {
       setLoading(false);
     }

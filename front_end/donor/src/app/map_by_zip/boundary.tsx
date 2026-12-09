@@ -30,7 +30,8 @@ type MapProps = {
   donationCenters: DonationCenter[]
 }
 
-// Updates the map so all donation centers are visible.
+// Initially focuses the map on the closest donation centers.
+// All other centers remain available on the interactive map.
 function MapUpdater(props: {
   location: [number, number]
   centers: DonationCenter[]
@@ -38,9 +39,15 @@ function MapUpdater(props: {
   const map = useMap()
 
   React.useEffect(() => {
+    // Focus on up to five centers within 50 miles.
+    const nearbyCenters = [...props.centers]
+      .sort((a, b) => a.distanceMiles - b.distanceMiles)
+      .filter(center => center.distanceMiles <= 50)
+      .slice(0, 5)
+
     const points: L.LatLngExpression[] = [
       props.location,
-      ...props.centers.map(center => [
+      ...nearbyCenters.map(center => [
         center.latitude,
         center.longitude,
       ] as L.LatLngExpression),
@@ -49,7 +56,10 @@ function MapUpdater(props: {
     if (points.length === 1) {
       map.setView(props.location, 12)
     } else {
-      map.fitBounds(L.latLngBounds(points), { padding: [40, 40] })
+      map.fitBounds(L.latLngBounds(points), {
+        padding: [40, 40],
+        maxZoom: 13,
+      })
     }
   }, [map, props.location, props.centers])
 
@@ -90,8 +100,13 @@ export default function DonationCenterMap(props: MapProps) {
             centers={props.donationCenters}
           />
 
-          {/* Marks the ZIP code location. */}
-          <Marker position={zipPosition} icon={centerIcon}>
+          {/* Marks the searched ZIP code with a distinct appearance. */}
+  <Marker
+    position={zipPosition}
+    icon={centerIcon}
+    opacity={0.65}
+    zIndexOffset={1000}
+  >
             <Popup>
               Search location: {props.zipCode}
             </Popup>
@@ -109,14 +124,27 @@ export default function DonationCenterMap(props: MapProps) {
                 <br />
                 {center.address}
                 <br />
-                {center.distanceMiles} miles away
+                {center.distanceMiles.toFixed(2)} miles away (straight-line distance)
               </Popup>
             </Marker>
           ))}
         </MapContainer>
       </div>
 
-      <h2>Nearby Donation Centers</h2>
+      <h2>Donation Centers by Distance</h2>
+
+  <p>
+    {props.donationCenters.length}{' '}
+    {props.donationCenters.length === 1
+      ? 'donation center'
+      : 'donation centers'} found.
+    Results are ordered from closest to farthest.
+  </p>
+
+  <p>
+    The map initially focuses on nearby centers.
+    Zoom out to explore additional locations.
+  </p>
 
       {props.donationCenters.length === 0 ? (
         <p>No donation centers found near this ZIP code.</p>
@@ -128,7 +156,7 @@ export default function DonationCenterMap(props: MapProps) {
               <br />
               {center.address}
               <br />
-              {center.distanceMiles} miles away
+              {center.distanceMiles.toFixed(2)} miles away (straight-line distance)
             </li>
           ))}
         </ol>

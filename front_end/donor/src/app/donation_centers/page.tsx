@@ -2,7 +2,7 @@
 import React from 'react'
 import DonationCenterList, { DonationCenter } from "./boundary";
 import DonorTabs from '../donor_tabs';
-import { awsInstance } from '../AWS';
+import { listDonationCenters } from './centersApi';
 import { useRouter } from 'next/navigation';
 import { useBox } from '../box_provider';
 
@@ -44,23 +44,38 @@ export default function Home() {
         router.push('/prepare_box')
     }
 
-    React.useEffect(() => {
+        React.useEffect(() => {
+        let active = true
+
         async function loadDonationCenters() {
             try {
-                const response = await awsInstance.post('/listDonationCenters', {})
-                const payload = JSON.parse(response.data.body)
-                if (response.data.statusCode === 200) {
-                    setDonationCenters(payload)
-                    setErrorMessage('')
-                } else {
-                    setErrorMessage(payload.error ?? 'Could not load donation centers.')
+                const centers = await listDonationCenters()
+
+                if (!active) return
+
+                setDonationCenters(centers)
+                setErrorMessage('')
+            } catch (error) {
+                if (!active) return
+
+                setErrorMessage(
+                    error instanceof Error
+                        ? error.message
+                        : 'Could not reach the server. Please try again.'
+                )
+            } finally {
+                if (active) {
+                    setHasLoaded(true)
                 }
-            } catch {
-                setErrorMessage('Could not reach the server. Please try again.')
             }
-            setHasLoaded(true)
         }
+
         loadDonationCenters()
+
+        // Ignore responses after leaving the page.
+        return () => {
+            active = false
+        }
     }, [])
 
     return (

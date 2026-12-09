@@ -1,129 +1,141 @@
 'use client'
+
 import React from 'react'
 import styles from "../page.module.css";
 import Nav from "../page_navigation";
 import CategoriesTable from "./boundary";
 import Link from 'next/link';
-import { catalogRequest } from '../catalogApi';
+import { useRouter } from 'next/navigation';
 
-export interface jsonFormat {
-  name: string;
-  CID: number;
-  items: {
-    IID: number;
-    name: string;
-    low: number;
-    high: number;
-  }[];
-}
+import {
+    getCatalog,
+    type CatalogCategory
+} from "../catalogData";
 
-let test_input: jsonFormat[] = [
-  {
-    name : "Household Goods",
-    CID : 1,
-    items : 
-      [
-        {
-          IID : 1,
-          name : "Towel",
-          low : 4.35,
-          high : 15.0
-        },
-        {
-          IID : 2,
-          name : "Blanket",
-          low : 3.0,
-          high : 16.0
-        }
-      ]
-  },
-  {
-    name : "Appliances",
-    CID : 2,
-    items : 
-      [
-        {
-          IID : 3,
-          name : "Air Conditioner",
-          low : 21,
-          high : 93
-        },
-        {
-          IID : 6,
-          name : "Gas Stove",
-          low : 52,
-          high : 130
-        }
-      ]
-  },
-  {
-    name: "Furniture",
-    CID : 3,
-    items : 
-      [
-        {
-          IID : 4,
-          name : "Chest",
-          low : 26.0,
-          high : 99.0
-        },
-        {
-          IID : 5,
-          name : "Coffee Table",
-          low : 16.0,
-          high : 67.0
-        }
-      ]
-  }
-]
+// Preserves compatibility with the existing table component.
+export type jsonFormat = CatalogCategory;
 
 export default function Home() {
-  const [catalogData, setCatalogData] = React.useState<jsonFormat[]>([])
-  const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState("");
-  
-  async function openPage(): Promise<jsonFormat[]> {
-    const response = await catalogRequest<{
-        categories: jsonFormat[]
-    }>("catalogItems");
 
-    return response.categories;
-}
-  
-  React.useEffect(() => {
-    async function loadData() {
-        try {
-            setCatalogData(await openPage());
-        } catch (error) {
-            setError(
-                error instanceof Error
-                    ? error.message
-                    : "Unable to load catalog."
-            );
-        } finally {
-            setLoading(false);
+    const router = useRouter();
+
+    const [catalogData, setCatalogData] =
+        React.useState<jsonFormat[]>([]);
+
+    const [loading, setLoading] = React.useState(true);
+    const [error, setError] = React.useState("");
+
+    React.useEffect(() => {
+
+        let active = true;
+
+        async function loadData() {
+
+            // Prevents unauthenticated page access.
+            if (!sessionStorage.getItem("organizationToken")) {
+                router.replace("/");
+                return;
+            }
+
+            try {
+
+                const categories = await getCatalog();
+
+                if (!active) return;
+
+                setCatalogData(categories);
+                setError("");
+
+            } catch (error) {
+
+                if (!active) return;
+
+                // Redirects expired sessions to login.
+                if (!sessionStorage.getItem("organizationToken")) {
+                    router.replace("/");
+                    return;
+                }
+
+                setError(
+                    error instanceof Error
+                        ? error.message
+                        : "Unable to load catalog."
+                );
+
+            } finally {
+
+                if (active) {
+                    setLoading(false);
+                }
+            }
         }
-    }
 
-    loadData();
-}, []);
+        loadData();
 
-  return (
-    <div className={styles.page}>
-      <Nav current_page="item categories"/>
-      <Link href="/edit_item_categories" className={styles.button} style={{position: "absolute", top: "60px", right: "10px", zIndex: 0}}>Edit Categories and Items</Link>
-      <Link href="/upload_item_categories" className={styles.button} style={{position: "absolute", top: "100px", right: "10px", zIndex: 0}}>Upload Items</Link>
-      <h1 style={{marginTop: 0, marginBottom: "0px"}}>Categories and Items</h1>
-      {loading && <p>Loading catalog...</p>}
+        return () => {
+            active = false;
+        };
 
-  {error && (
-      <p role="alert" style={{color: "red"}}>
-          {error}
-      </p>
-  )}
+    }, [router]);
 
-  {!loading && !error && (
-      <CategoriesTable categoriesJSON={catalogData}/>
-  )}
-    </div>
-)}
+    return (
+        <div className={styles.page}>
+
+            <Nav current_page="item categories"/>
+
+            <Link
+                href="/edit_item_categories"
+                className={styles.button}
+                style={{
+                    position: "absolute",
+                    top: "60px",
+                    right: "10px",
+                    zIndex: 0
+                }}
+            >
+                Edit Categories and Items
+            </Link>
+
+            <Link
+                href="/upload_item_categories"
+                className={styles.button}
+                style={{
+                    position: "absolute",
+                    top: "100px",
+                    right: "10px",
+                    zIndex: 0
+                }}
+            >
+                Upload Items
+            </Link>
+
+            <h1 style={{
+                marginTop: 0,
+                marginBottom: "0px"
+            }}>
+                Categories and Items
+            </h1>
+
+            {loading && (
+                <p role="status">Loading catalog...</p>
+            )}
+
+            {error && (
+                <p role="alert" style={{color: "red"}}>
+                    {error}
+                </p>
+            )}
+
+            {!loading && !error && (
+                catalogData.length === 0 ? (
+                    <p>No categories found.</p>
+                ) : (
+                    <CategoriesTable
+                        categoriesJSON={catalogData}
+                    />
+                )
+            )}
+
+        </div>
+    );
+}

@@ -1,4 +1,3 @@
-
 import { pool } from "./connection.mjs";
 import zipcodes from "zipcodes";
 
@@ -9,11 +8,35 @@ const headers = {
     "Access-Control-Allow-Methods": "POST,OPTIONS"
 };
 
-// Calculates the distance between two geographic coordinates.
-function calculateDistance(lat1, lon1, lat2, lon2) {
-    const earthRadius = 3958.8; // Earth's radius in miles
+// Distinguishes invalid requests from unexpected server errors.
+class RequestError extends Error {}
 
-    const toRadians = (degrees) => degrees * Math.PI / 180;
+// Creates a consistent Lambda response.
+function respond(statusCode, body) {
+    return {
+        statusCode,
+        headers,
+        body: JSON.stringify(body)
+    };
+}
+
+// Checks whether coordinates are within geographic bounds.
+export function validCoordinates(latitude, longitude) {
+    return (
+        Number.isFinite(latitude) &&
+        Number.isFinite(longitude) &&
+        latitude >= -90 &&
+        latitude <= 90 &&
+        longitude >= -180 &&
+        longitude <= 180
+    );
+}
+
+// Calculates the straight-line distance in miles.
+export function calculateDistance(lat1, lon1, lat2, lon2) {
+    const earthRadius = 3958.8;
+
+    const toRadians = degrees => degrees * Math.PI / 180;
 
     const latitudeDifference = toRadians(lat2 - lat1);
     const longitudeDifference = toRadians(lon2 - lon1);
@@ -24,53 +47,96 @@ function calculateDistance(lat1, lon1, lat2, lon2) {
         Math.cos(toRadians(lat2)) *
         Math.sin(longitudeDifference / 2) ** 2;
 
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    // Prevents floating-point rounding errors.
+    const bounded = Math.max(0, Math.min(1, a));
+
+    const c = 2 * Math.atan2(
+        Math.sqrt(bounded),
+        Math.sqrt(1 - bounded)
+    );
 
     return earthRadius * c;
 }
 
-// Handles requests to find donation centers using a ZIP code.
-export const handler = async (event) => {
-    try {
-        // Handles both API Gateway request formats.
-	let requestData;
+// Reads both proxy and non-proxy API Gateway requests.
+function parseRequest(event) {
+    if (event == null || typeof event !== "object") {
+        throw new RequestError("Invalid request data.");
+    }
 
-	if (typeof event.body === "string") {
-    	// Parses a JSON string from a proxy-style request.
-    	try {
-        	requestData = JSON.parse(event.body);
-    	} catch {
-        	throw new Error("Invalid JSON format.");
-    	}
-	} else if (event.body && typeof event.body === "object") {
-    	// Handles an already-parsed request body.
-    	requestData = event.body;
-	} else {
-    	// Handles a non-proxy API Gateway integration.
-    	requestData = event;
-	}
+    let requestData = event;
 
-// Makes sure the request contains usable data.
-if (!requestData || typeof requestData !== "object") {
-    throw new Error("Invalid request data.");
+    if ("body" in event) {
+        if (typeof event.body === "string") {
+            try {
+                requestData = JSON.parse(event.body);
+            } catch {
+                throw new RequestError("Invalid JSON format.");
+            }
+        } else {
+            requestData = event.body;
+        }
+    }
+
+    if (
+        requestData == null ||
+        typeof requestData !== "object" ||
+        Array.isArray(requestData)
+    ) {
+        throw new RequestError("Invalid request data.");
+    }
+
+    if (
+        typeof requestData.zipCode !== "string" ||
+        !/^\d{5}$/.test(requestData.zipCode.trim())
+    ) {
+        throw new RequestError(
+            "A valid five-digit ZIP code is required."
+        );
+    }
+
+    return requestData.zipCode.trim();
 }
 
-        // Makes sure a ZIP code was provided.
-        const zipCode = String(requestData.zipCode || "").trim();
+// Accepts MySQL decimal strings and numeric coordinates.
+function parseCoordinate(value) {
+    if (typeof value === "number") {
+        return value;
+    }
 
-        if (!/^\d{5}$/.test(zipCode)) {
-            throw new Error("A valid five-digit ZIP code is required.");
-        }
+    if (
+        typeof value === "string" &&
+        value.trim() !== ""
+    ) {
+        return Number(value);
+    }
 
-        // Looks up the geographic coordinates of the ZIP code.
+    return NaN;
+}
+
+// Uses an injectable database connection for automated testing.
+export async function mapDonationCenters(db, event) {
+    try {
+        const zipCode = parseRequest(event);
+
+        // Looks up the geographic location of the ZIP code.
         const zipLocation = zipcodes.lookup(zipCode);
 
         if (!zipLocation) {
-            throw new Error("ZIP code could not be found.");
+            throw new RequestError(
+                "ZIP code could not be found."
+            );
         }
 
-        // Retrieves active donation centers that have coordinates.
-        const [rows] = await pool.execute(`
+        if (!validCoordinates(
+            zipLocation.latitude,
+            zipLocation.longitude
+        )) {
+            throw new Error("Invalid ZIP location coordinates.");
+        }
+
+        // Retrieves active centers with available coordinates.
+        const [rows] = await db.execute(`
             SELECT
                 name,
                 address,
@@ -82,12 +148,39 @@ if (!requestData || typeof requestData !== "object") {
                 AND longitude IS NOT NULL
         `);
 
-        // Calculates each center's distance from the ZIP code.
-        const donationCenters = rows.map((center) => {
-            const latitude = Number(center.latitude);
-            const longitude = Number(center.longitude);
+        const donationCenters = [];
+        const seen = new Set();
 
-            return {
+        for (const center of rows) {
+            const latitude = parseCoordinate(center.latitude);
+            const longitude = parseCoordinate(center.longitude);
+
+            // Skip invalid records rather than breaking the map.
+            if (
+                typeof center.name !== "string" ||
+                center.name.trim() === "" ||
+                typeof center.address !== "string" ||
+                center.address.trim() === "" ||
+                !validCoordinates(latitude, longitude)
+            ) {
+                continue;
+            }
+
+            // Prevent identical centers from appearing twice.
+            const key = JSON.stringify([
+                center.name,
+                center.address,
+                latitude,
+                longitude
+            ]);
+
+            if (seen.has(key)) {
+                continue;
+            }
+
+            seen.add(key);
+
+            donationCenters.push({
                 name: center.name,
                 address: center.address,
                 latitude,
@@ -100,38 +193,43 @@ if (!requestData || typeof requestData !== "object") {
                         longitude
                     ).toFixed(2)
                 )
-            };
-        });
+            });
+        }
 
-        // Displays the closest donation centers first.
+        // Preserves the existing nearest-first ordering.
         donationCenters.sort(
             (a, b) => a.distanceMiles - b.distanceMiles
         );
 
-        return {
-            statusCode: 200,
-            headers,
-            body: JSON.stringify({
-                zipCode,
-                location: {
-                    latitude: zipLocation.latitude,
-                    longitude: zipLocation.longitude,
-                    city: zipLocation.city,
-                    state: zipLocation.state
-                },
-                donationCenters
-            })
-        };
+        return respond(200, {
+            zipCode,
+            location: {
+                latitude: zipLocation.latitude,
+                longitude: zipLocation.longitude,
+                city: zipLocation.city,
+                state: zipLocation.state
+            },
+            donationCenters
+        });
 
     } catch (error) {
+        // Return understandable validation errors.
+        if (error instanceof RequestError) {
+            return respond(400, {
+                error: error.message
+            });
+        }
+
+        // Log unexpected errors without exposing internal details.
         console.error("Unable to map donation centers:", error);
 
-        return {
-            statusCode: 200,
-            headers,
-            body: JSON.stringify({
-                error: error.message || "Unable to retrieve donation centers."
-            })
-        };
+        return respond(500, {
+            error: "Unable to retrieve donation centers. Please try again."
+        });
     }
+}
+
+// Production Lambda entry point.
+export const handler = async (event) => {
+    return mapDonationCenters(pool, event);
 };

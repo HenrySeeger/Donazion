@@ -1,6 +1,14 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import {
+    useState,
+    useRef,
+    type FormEvent
+} from "react";
+
+import {
+    registerDonationCenter as registerCenter
+} from "./registrationApi";
 import Link from "next/link"
 import styles from "./page.module.css";
 
@@ -9,66 +17,74 @@ export default function Home() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  async function registerDonationCenter(event: FormEvent<HTMLFormElement>) {
+  const submissionInProgress = useRef(false);
+
+  async function registerDonationCenter(
+    event: FormEvent<HTMLFormElement>
+) {
 
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+
+    // Prevents duplicate registration requests.
+    if (submissionInProgress.current) {
+        return;
+    }
+
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+
+    const latitude = String(
+        form.get("latitude") ?? ""
+    ).trim();
+
+    const longitude = String(
+        form.get("longitude") ?? ""
+    ).trim();
 
     const registration = {
-
-      name: String(form.get("name") ?? "").trim(),
-      streetAddress: String(form.get("streetAddress") ?? "").trim(),
-      latitude: Number(form.get("latitude")),
-      longitude: Number(form.get("longitude")),
-      username: String(form.get("username") ?? "").trim(),
-      password: String(form.get("password") ?? ""),
-
+        name: String(form.get("name") ?? ""),
+        streetAddress: String(
+            form.get("streetAddress") ?? ""
+        ),
+        latitude: latitude === ""
+            ? NaN
+            : Number(latitude),
+        longitude: longitude === ""
+            ? NaN
+            : Number(longitude),
+        username: String(form.get("username") ?? ""),
+        password: String(form.get("password") ?? "")
     };
 
-    if (
-      !registration.name ||
-      !registration.streetAddress ||
-      !registration.username ||
-      !registration.password.trim()
-    ) {
-      setMessage("Fill in all registration fields.");
-      return;
-    }
+    submissionInProgress.current = true;
 
-    // setMessage( `Ready to register ${registration.name}.`)
-
-    const apiURL = process.env.NEXT_PUBLIC_DONAZION_API_URL;
-
-    if (!apiURL) {
-      setMessage("Registraion API URL is missing");
-      return;
-    }
-
-    setMessage("")
+    setMessage("");
     setIsSubmitting(true);
 
     try {
-      const response = await fetch(`${apiURL}/registerDonationCenter`, {
 
-        method: "POST", 
-        headers: { "Content-Type": "application/json"},
-        body: JSON.stringify(registration),
-      });
+        const result = await registerCenter(registration);
 
-      const result = await response.json().catch(() => null);
+        // Clears the form only after confirmed success.
+        formElement.reset();
 
-      if (!response.ok) {
-        setMessage(result?.error || result?.message || "Registration failed");
-        return;
-      }
+        setMessage(result.message);
 
-      setMessage(result?.message || "API returned an unexpected response");
-    } catch {
-      setMessage("Could not reach registration API");
+    } catch (error) {
+
+        setMessage(
+            error instanceof Error
+                ? error.message
+                : "Could not complete registration."
+        );
+
     } finally {
-      setIsSubmitting(false);
+
+        submissionInProgress.current = false;
+
+        setIsSubmitting(false);
     }
-  }
+}
 
   return (
     

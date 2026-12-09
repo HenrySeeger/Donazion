@@ -25,7 +25,10 @@ export default function Home() {
     const [selectedIID, setSelectedIID] = React.useState<number | null>(null)
     const [valueText, setValueText] = React.useState('')
     const [message, setMessage] = React.useState('')
-    const [receipt, setReceipt] = React.useState<Box | null>(null) // the box that was just donated
+    const [receipt, setReceipt] = React.useState<Box | null>(null)
+
+    // Records when the donation was successfully completed.
+    const [receiptDate, setReceiptDate] = React.useState<Date | null>(null)
 
     React.useEffect(() => {
         let active = true
@@ -107,8 +110,9 @@ async function complete() {
 
         success = true
 
-        // Preserve a copy for the receipt.
+        // Preserve the completed box and its completion date.
         setReceipt(box)
+        setReceiptDate(new Date())
         setSelectedIID(null)
         setValueText('')
         setMessage('')
@@ -164,8 +168,12 @@ async function complete() {
                 onCancel={cancel}
                 completing={completing}
                 receipt={receipt}
+                receiptDate={receiptDate}
                 onComplete={complete}
-                onDismissReceipt={() => setReceipt(null)}
+                onDismissReceipt={() => {
+                    setReceipt(null)
+                    setReceiptDate(null)
+                }}
             />
         </div>
     )

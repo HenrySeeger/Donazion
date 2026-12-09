@@ -5,6 +5,7 @@ import styles from "../page.module.css";
 import CategoriesTable from "./boundary";
 import { useRouter } from 'next/navigation';
 import { catalogRequest } from '../catalogApi';
+import { getCatalog } from "../catalogData";
 
 export interface jsonFormat {
     name: string;
@@ -58,15 +59,9 @@ export default function Home() {
 
             try {
 
-                const response = await catalogRequest<{
-                    categories: jsonFormat[]
-                }>("catalogItems");
+		const categories = await getCatalog();
 
-                if (!Array.isArray(response.categories)) {
-                    throw new Error("Invalid catalog response.");
-                }
-
-                setCatalogData(response.categories);
+		setCatalogData(categories);
 
             } catch (error) {
 

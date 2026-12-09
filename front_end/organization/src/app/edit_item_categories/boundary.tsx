@@ -3,9 +3,8 @@ import styles from "../page.module.css"
 import { jsonFormat, trackingFormat } from "./page";
 
 export default function CategoriesTable(props: {catalogData: jsonFormat[], setCatalogData: React.Dispatch<React.SetStateAction<jsonFormat[]>>, additions: trackingFormat[], setAdditions: React.Dispatch<React.SetStateAction<trackingFormat[]>>, deletions: trackingFormat[], setDeletions: React.Dispatch<React.SetStateAction<trackingFormat[]>>, changes: trackingFormat[], setChanges: React.Dispatch<React.SetStateAction<trackingFormat[]>>}) {
-  let json: jsonFormat[] = props.catalogData
-  let additions: trackingFormat[] = props.additions
-  let deletions: trackingFormat[] = props.deletions
+  const json: jsonFormat[] = props.catalogData
+  const additions: trackingFormat[] = props.additions
   const nextCategoryID = React.useRef(-1);
   const nextItemID = React.useRef(-1);
 
@@ -30,7 +29,7 @@ export default function CategoriesTable(props: {catalogData: jsonFormat[], setCa
   }
 
   function removeCategory(CID: number) {
-    for (let item of json.filter((category) => category.CID === CID)[0].items) {
+    for (const item of json.filter((category) => category.CID === CID)[0].items) {
       if (additions.filter((addition) => addition.level === "item" && addition.ID === item.IID).length == 0) {
         props.setDeletions((deletions) => [
           ...deletions,
@@ -116,9 +115,9 @@ export default function CategoriesTable(props: {catalogData: jsonFormat[], setCa
   }
 
   function InputChange(event: React.ChangeEvent<HTMLInputElement>) {
-    let eventID: string = event.target.id
-    let ID: number = parseFloat(eventID.substring(eventID.indexOf(",") + 1, eventID.length))
-    let level: string = eventID.substring(0, eventID.indexOf(","))
+    const eventID: string = event.target.id
+    const ID: number = parseFloat(eventID.substring(eventID.indexOf(",") + 1, eventID.length))
+    const level: string = eventID.substring(0, eventID.indexOf(","))
     let value: string = event.target.value
 
     if ((level == "low" || level == "high") && (parseFloat(value) < 0 || isNaN(parseFloat(value)))) {
@@ -159,7 +158,7 @@ export default function CategoriesTable(props: {catalogData: jsonFormat[], setCa
         : category
       ))
     } else {
-      let numericValue = parseFloat(parseFloat(value).toFixed(2))
+      const numericValue = parseFloat(parseFloat(value).toFixed(2))
       props.setCatalogData((prev) => prev.map((category) =>
         ({
           name: category.name,
@@ -188,8 +187,8 @@ export default function CategoriesTable(props: {catalogData: jsonFormat[], setCa
 }
 
 function SingleCategoryTable(props: {category: jsonFormat, InputChange: (event: React.ChangeEvent<HTMLInputElement, Element>) => void, removeCategory: (CID: number) => void, addItem: (IID: number) => void, removeItem: (CID: number, IID: number) => void}) {
-  let CID = props.category.CID
-  let items = props.category.items
+  const CID = props.category.CID
+  const items = props.category.items
   return (
     <div style={{marginBottom: "0px", paddingBottom: "0px"}}>
       <div style={{display: "flex", flexDirection: "row"}}>

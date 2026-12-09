@@ -4,8 +4,10 @@
 import React from 'react'
 import dynamic from 'next/dynamic'
 import DonorTabs from '../donor_tabs'
-import { awsInstance } from '../AWS'
-import type { DonationCenter } from './boundary'
+import {
+  searchDonationCentersByZip,
+  type MapResponse
+} from './mapApi'
 
 // Loads Leaflet only in the browser.
 const DonationCenterMap = dynamic(
@@ -13,56 +15,39 @@ const DonationCenterMap = dynamic(
   { ssr: false }
 )
 
-type MapResponse = {
-  zipCode: string
-  location: {
-    latitude: number
-    longitude: number
-    city: string
-    state: string
-  }
-  donationCenters: DonationCenter[]
-}
-
 export default function MapByZipPage() {
   const [zipCode, setZipCode] = React.useState('')
   const [mapData, setMapData] = React.useState<MapResponse | null>(null)
   const [errorMessage, setErrorMessage] = React.useState('')
   const [isLoading, setIsLoading] = React.useState(false)
 
-  // Calls the AWS Lambda to find nearby donation centers.
-  async function searchByZipCode(event: React.FormEvent<HTMLFormElement>) {
+    // Searches for donation centers using the validated API helper.
+  async function searchByZipCode(
+    event: React.FormEvent<HTMLFormElement>
+  ) {
     event.preventDefault()
+
+    // Prevent overlapping requests.
+    if (isLoading) return
 
     setErrorMessage('')
     setMapData(null)
 
     if (!/^\d{5}$/.test(zipCode.trim())) {
-      setErrorMessage('Please enter a valid five-digit ZIP code.')
+      setErrorMessage(
+        'Please enter a valid five-digit ZIP code.'
+      )
       return
     }
 
     setIsLoading(true)
 
     try {
-      const response = await awsInstance.post('/mapDonationCenters', {
-        zipCode: zipCode.trim(),
-      })
-
-      const payload = response.data
-
-      // Handles the API Gateway response format.
-      const result = typeof payload.body === 'string'
-        ? JSON.parse(payload.body)
-        : payload.body
-
-      if (payload.statusCode !== 200 || result.error) {
-        throw new Error(result.error || 'Unable to find donation centers.')
-      }
-
+      const result = await searchDonationCentersByZip(zipCode)
       setMapData(result)
     } catch (error) {
       console.warn('ZIP code search failed:', error)
+
       setErrorMessage(
         error instanceof Error
           ? error.message

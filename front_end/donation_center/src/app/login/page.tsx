@@ -1,8 +1,30 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import {
+    useEffect,
+    useState,
+    useRef,
+    useCallback,
+    type FormEvent
+} from "react";
+
+import {
+    loginDonationCenter as loginCenter,
+    type DonationCenterSession
+} from "./loginApi";
 import Link from "next/link"
 import styles from "../page.module.css";
+import {
+    listInventory,
+    type InventoryItem
+} from "./inventoryApi";
+import {
+    removeDonationCenter as removeCenter
+} from "./removalApi";
+
+import {
+    DonationCenterApiError
+} from "../donationCenterApi";
 
 export default function LoginPage() {
 
@@ -13,157 +35,140 @@ export default function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // starts null, then after login hold a name and token
-  const [session, setSession] = useState <{ name: string; token: string } | null>(null)
- 
+  const [session, setSession] =
+    useState<DonationCenterSession | null>(null);
+
+  const submissionInProgress = useRef(false);
+
+// Returns the user to login when inventory authentication fails.
+const handleSessionExpired = useCallback(
+    (expiredToken: string) => {
+
+        if (session?.token !== expiredToken) {
+            return;
+        }
+
+        setSession(null);
+
+        setMessage(
+            "Your session is no longer valid. Please log in again."
+        );
+
+    },
+    [session]
+);
+
   // reads and validates form
-  async function loginDonationCenter(event: FormEvent<HTMLFormElement>) {
+  async function loginDonationCenter(
+    event: FormEvent<HTMLFormElement>
+) {
 
-    event.preventDefault(); // stops browser submission so we can fetch()
-    
-    const form = new FormData(event.currentTarget);
+    event.preventDefault();
 
-    const login = {
-
-      //streetAddress: String(form.get("streetAddress") ?? "").trim(),
-      //latitude: Number(form.get("latitude")),
-      //longitude: Number(form.get("longitude")),
-      username: String(form.get("username") ?? "").trim(),
-      password: String(form.get("password") ?? ""),
-
-    };
-
-    // checks for blank fields
-    if (!login.username || !login.password.trim()) {
-        setMessage("Enter username and password");
+    // Prevents simultaneous login requests.
+    if (submissionInProgress.current) {
         return;
     }
 
-    const apiURL = process.env.NEXT_PUBLIC_DONAZION_API_URL;
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
 
-    if (!apiURL) {
-        setMessage("Login API URL missing")
-        return;
-    }
+    const username = String(
+        form.get("username") ?? ""
+    );
+
+    const password = String(
+        form.get("password") ?? ""
+    );
+
+    submissionInProgress.current = true;
 
     setMessage("");
     setIsSubmitting(true);
 
     try {
 
-      // allows fallback messages to work if JSON cant be read
-      const response = await fetch(`${apiURL}/loginDonationCenter`, {
+        const authenticatedSession =
+            await loginCenter(username, password);
 
-        method: "POST", 
-        headers: { "Content-Type": "application/json"},
-        body: JSON.stringify(login),
-      });
+        formElement.reset();
 
-      const result = await response.json().catch(() => null);
+        setSession(authenticatedSession);
 
-      if (!response.ok) {
-        setMessage(result?.error || result?.message || "Login failed");
-        return;
-      }
+    } catch (error) {
 
-      // sin in name and removal request token
-      if (
-        typeof result?.name !== "string" || !result.name ||
-        typeof result.token !== "string" || !result.token ) {
-        setMessage("The API returned an unexpected response");
-        return;
-        }
-      
-      setSession({ name: result.name, token: result.token });
-    } catch {
-      setMessage("Could not reach the login API");
+        setMessage(
+            error instanceof Error
+                ? error.message
+                : "Could not complete login."
+        );
+
     } finally {
-      setIsSubmitting(false);
+
+        submissionInProgress.current = false;
+
+        setIsSubmitting(false);
     }
-  }
+}
 
   async function removeDonationCenter() {
 
-    // require active page sesion, prevent duplicates
-    if (!session || isSubmitting) return;
-    if (!window.confirm(
-      "Are you sure you want to deactivate this donation center?"
-    )) return;
-
-    const apiURL = process.env.NEXT_PUBLIC_DONAZION_API_URL;
-
-    if (!apiURL) {
-      setMessage("Donation center API URL missing");
-      return;
+    if (
+        !session ||
+        isSubmitting ||
+        submissionInProgress.current
+    ) {
+        return;
     }
+
+    if (!window.confirm(
+        "Are you sure you want to deactivate this donation center?"
+    )) {
+        return;
+    }
+
+    submissionInProgress.current = true;
 
     setMessage("");
     setIsSubmitting(true);
 
     try {
 
-  // code test ignore
-  //     const response = new Response(
-  // JSON.stringify({
-  //   statusCode: 200,
-  //   body: JSON.stringify({ active: false }),
-  // }),
-  // { status: 200 }
-  // );
-const response = await fetch(`${apiURL}/removeDonationCenter`, {
-  method: "POST",
-  headers: {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${session.token}`,
-  },
-});
+        const result = await removeCenter(session.token);
 
-      // REAL ONE
-      // const response = await fetch(`${apiURL}/removeDonationCenter`, {
-      //   method: "POST",
-      //   headers: {
-      //     "Content-Type": "application/json",
-      //     //backend uses login token to identify donation center
-      //     Authorization: `Bearer ${session.token}`,
-      //   },
-      // });
+        setSession(null);
 
-// Parses the API response, including wrapped Lambda responses.
-const payload = await response.json();
+        setMessage(result.message);
 
-const result =
-  typeof payload?.body === "string"
-    ? JSON.parse(payload.body)
-    : payload?.body ?? payload;
+    } catch (error) {
 
-const statusCode = Number(
-  payload?.statusCode ?? response.status
-);
+        if (
+            error instanceof DonationCenterApiError &&
+            error.statusCode === 401
+        ) {
 
-// Verifies that the backend successfully deactivated the center.
-if (
-  !response.ok ||
-  !Number.isInteger(statusCode) ||
-  statusCode < 200 ||
-  statusCode >= 300 ||
-  result?.active !== false
-) {
-  setMessage(
-    result?.error ||
-    result?.message ||
-    "Could not remove donation center."
-  );
-  return;
-}
+            setSession(null);
 
-      // clearing session brings back login form
-      setSession(null);
-      setMessage("Donation center registration deactivated.");
-    } catch {
-      setMessage("Could not complete removal request.");
+            setMessage(
+                "Your session is no longer valid. Please log in again."
+            );
+
+        } else {
+
+            setMessage(
+                error instanceof Error
+                    ? error.message
+                    : "Could not complete removal request."
+            );
+        }
+
     } finally {
-      setIsSubmitting(false);
+
+        submissionInProgress.current = false;
+
+        setIsSubmitting(false);
     }
-  }
+}
 
   // creates the interface
 
@@ -173,7 +178,10 @@ if (
         {session ? (
           <>
             <h1> Signed in as {session.name} </h1>
-            <DonationCenterInventory token={session.token} />
+            <DonationCenterInventory
+            token={session.token}
+            onSessionExpired={handleSessionExpired}
+        />
             <button
               className={styles.removeButton}
               type="button"
@@ -202,7 +210,7 @@ if (
                   <input name="password" type="password" autoComplete="current-password" required />
               </label>
 
-              <button type="submit" disabled={isSubmitting}> 
+              <button type="submit" disabled={isSubmitting}>
                 {isSubmitting ? "Signing in" : "Log in"}
               </button>
 
@@ -215,95 +223,84 @@ if (
   );
 }
 
-// inventory row returned by api or null
-type InventoryItem = {
-  categoryItemID: number | null;
-  itemName: string | null;
-  value: number | null;
-};
 // The request returns a page of items or an error
 type InventoryResult = | {items: InventoryItem[]; hasNextPage: boolean} | {error: string };
 
 const inventoryPageSize = 10;
 
-function DonationCenterInventory({token}: {token:string}) {
+function DonationCenterInventory({
+    token,
+    onSessionExpired
+}: {
+    token: string;
+    onSessionExpired: (token: string) => void;
+}) {
   const [page, setPage] = useState(1);
   //null means page loading
   const [result, setResult] = useState<InventoryResult | null>(null);
   const apiURL = process.env.NEXT_PUBLIC_DONAZION_API_URL;
 
   // load inventory when signed in view opens or page changes
-  useEffect(() => {
+useEffect(() => {
+
     if (!apiURL) return;
-  
+
     const controller = new AbortController();
 
-    // build url query string 
-    const query = new URLSearchParams({
-      page: String(page),
-      pageSize: String(inventoryPageSize),
-    });
-
     async function loadInventory() {
-      // send login token for identification
-      try {
-        const response = await fetch(`${apiURL}/listInventory?${query}`, {
-          headers: {Authorization: `Bearer ${token}`},
-          signal: controller.signal,
-        });
-        const payload = await response.json().catch(() => null);
 
-        // Ignore responses from cancelled requests.
-        if (controller.signal.aborted) return;
+        try {
 
-        // Support both direct and wrapped Lambda responses.
-        const data =
-          typeof payload?.body === "string"
-            ? JSON.parse(payload.body)
-            : payload?.body ?? payload;
+            const data = await listInventory(
+                token,
+                page,
+                inventoryPageSize,
+                controller.signal
+            );
 
-        const statusCode = Number(
-          payload?.statusCode ?? response.status
-        );
+            // Ignores outdated or cancelled responses.
+            if (controller.signal.aborted) {
+                return;
+            }
 
-        // Check both HTTP and Lambda status codes.
-        if (
-          !response.ok ||
-          !Number.isInteger(statusCode) ||
-          statusCode < 200 ||
-          statusCode >= 300
-        ) {
-          setResult({
-            error: data?.error ||
-              data?.message ||
-              "Could not load inventory"
-          });
-          return;
+            setResult({
+                items: data.items,
+                hasNextPage: data.hasNextPage
+            });
+
+        } catch (error) {
+
+            if (controller.signal.aborted) {
+                return;
+            }
+
+            // Returns to login if the backend rejects authentication.
+            if (
+                error instanceof DonationCenterApiError &&
+                error.statusCode === 401
+            ) {
+
+                onSessionExpired(token);
+
+                return;
+            }
+
+                        setResult({
+                error: error instanceof Error
+                    ? error.message
+                    : "Could not load inventory."
+            });
         }
-
-        // check for fields needed by the table and next button
-        if (!Array.isArray(data?.items) || typeof data.hasNextPage !== "boolean") {
-          setResult({ error: "Inventory API returned an unexpected response"});
-          return;
-        }
-
-        setResult({items: data.items, hasNextPage: data.hasNextPage});
-
-      } catch {
-
-        if (!controller.signal.aborted) {
-          setResult({error: "Could not reach inventory API"});
-        }
-      }
     }
 
     void loadInventory();
 
     return () => controller.abort();
-  }, [apiURL, page, token]);
+
+}, [apiURL, page, token, onSessionExpired]);
 
   function goToPage(nextPage:number) {
-    //clear old rows 
+    //clear old rows
     setResult(null);
     setPage(nextPage);
   }

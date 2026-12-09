@@ -4,7 +4,14 @@ import styles from "../page.module.css"
 import Link from 'next/link'
 import { catalogRequest } from '../catalogApi'
 import { useRouter } from 'next/navigation'
-import Papa from "papaparse"
+import { getCatalog } from "../catalogData"
+
+import {
+    parseCsvUpload,
+    parseJsonUpload,
+    validateUploadRows,
+    type UploadRow
+} from "./uploadValidation"
 
 export interface catalogFormat {
   name: string;
@@ -16,12 +23,7 @@ export interface catalogFormat {
     high: number;
   }[];
 }  
-interface jsonFormat {
-  category: string;
-  name: string;
-  low_value: number;
-  high_value: number;
-}
+type jsonFormat = UploadRow;
 
 interface trackingFormat {
   level: "category" | "item",
@@ -37,22 +39,14 @@ export default function Home() {
 
   const uploadInProgress = React.useRef(false);
 
-  const [catalogData, setCatalogData] = React.useState<catalogFormat[]>([])
+  const [, setCatalogData] = React.useState<catalogFormat[]>([])
   const [file, setFile] = React.useState<File | null>(null);
   const [disableUpload, setDisableUpload] = React.useState<boolean>(true)
   const [fileStatus, setFileStatus] = React.useState<string>("")
   
-  // Retrieves the current catalog using the authenticated API.
+  // Retrieves the current validated catalog.
 async function openPage(): Promise<catalogFormat[]> {
-    const response = await catalogRequest<{
-        categories: catalogFormat[]
-    }>("catalogItems");
-
-    if (!Array.isArray(response.categories)) {
-        throw new Error("Invalid catalog response.");
-    }
-
-    return response.categories;
+    return getCatalog();
 }
 
 // Loads the catalog when the upload page opens.
@@ -381,123 +375,42 @@ async function uploadFile() {
     }
 }
 
-  function readJsonFile(file: Blob): Promise<jsonFormat[]> {
-    return new Promise<jsonFormat[]>((resolve, reject) => {
-      const fileReader = new FileReader()
-      fileReader.onload = event => {
-        if (event.target) {
-          try {
-            resolve(JSON.parse(event.target.result as string))
-          } catch (error) {
-            reject(error)
-          }
-        }
-      }
-
-      fileReader.onerror = error => reject(error)
-      fileReader.readAsText(file)
-    })
-  }
-
-  function readCsvFile(file: File): Promise<jsonFormat[]> {
-    return new Promise<jsonFormat[]>((resolve, reject) => {
-      Papa.parse(file, {
-        header: true,
-        skipEmptyLines: true,
-        dynamicTyping: true,
-
-        complete: (results: any) => {
-          if (results.errors.length > 0) {
-            reject(results.errors)
-            return;
-          }
-          resolve(results.data)
-        },
-        error: (error: any) => reject(error)
-      })
-    })
-  }
-
-// Validates uploaded data against backend catalog requirements and returns true when the upload must be disabled.
-function verifyFileFormat(file: jsonFormat[]): boolean {
-
-    // Rejects empty files and invalid JSON structures.
-    if (!Array.isArray(file) || file.length === 0) {
-        setFileStatus("The file must contain at least one item.");
-        return true;
-    }
-
-    const seenItems = new Set<string>();
-
-    for (const item of file) {
-
-        // Validates the required fields.
-        if (
-            !item ||
-            typeof item.category !== "string" ||
-            typeof item.name !== "string" ||
-            typeof item.low_value !== "number" ||
-            typeof item.high_value !== "number"
-        ) {
-            setFileStatus(
-                "The given file must follow the required format."
-            );
-            return true;
-        }
-
-        // Validates category and item names.
-        const categoryName = item.category.trim();
-        const itemName = item.name.trim();
-
-        if (
-            !categoryName ||
-            !itemName ||
-            categoryName.length > 100 ||
-            itemName.length > 100
-        ) {
-            setFileStatus(
-                "Category and item names must contain 1–100 characters."
-            );
-            return true;
-        }
-
-        // Validates whole-number fair market values.
-        if (
-            !Number.isSafeInteger(item.low_value) ||
-            !Number.isSafeInteger(item.high_value) ||
-            item.low_value < 0 ||
-            item.high_value < item.low_value ||
-            item.high_value > 9999999999
-        ) {
-            setFileStatus(
-                `Invalid value range for '${itemName}'. ` +
-                "Values must be whole numbers between 0 and " +
-                "9,999,999,999, with low value not exceeding high value."
-            );
-            return true;
-        }
-
-        // Detects duplicate items within the same category.
-        const itemKey = JSON.stringify([
-            categoryName.toLowerCase(),
-            itemName.toLowerCase()
-        ]);
-
-        if (seenItems.has(itemKey)) {
-            setFileStatus(
-                `Duplicate item '${itemName}' in '${categoryName}'.`
-            );
-            return true;
-        }
-
-        seenItems.add(itemKey);
-    }
-
-    // All validation checks passed.
-    setFileStatus("");
-    return false;
+  // Reads and validates a JSON file.
+async function readJsonFile(
+    file: Blob
+): Promise<jsonFormat[]> {
+    return parseJsonUpload(await file.text());
 }
 
+// Reads and validates a CSV file.
+async function readCsvFile(
+    file: File
+): Promise<jsonFormat[]> {
+    return parseCsvUpload(await file.text());
+}
+
+// Returns true when uploading must be disabled.
+function verifyFileFormat(data: unknown): boolean {
+
+    try {
+
+        validateUploadRows(data);
+
+        setFileStatus("");
+
+        return false;
+
+    } catch (error) {
+
+        setFileStatus(
+            error instanceof Error
+                ? error.message
+                : "Invalid upload file."
+        );
+
+        return true;
+    }
+}
   const instructionsText = `Submitting a row with a new category name or item name will result in the creation of a new category or item with that name.
                             Submitting a row with an existing category and item will change the low and high values of the existing category item.
                             Category and item names must contain 1–100 characters. Values must be whole numbers between 0 and 9,999,999,999. The low value must not exceed the high value. Duplicate items within the same category are not allowed. Invalid files will be rejected before uploading.`

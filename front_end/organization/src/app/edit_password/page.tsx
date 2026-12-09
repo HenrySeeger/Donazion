@@ -5,7 +5,7 @@ import React, { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import styles from "../page.module.css"
 import Nav from "../page_navigation"
-import { awsInstance } from "../AWS"
+import { changeOrganizationPassword } from "./passwordApi"
 
 export default function Home() {
 
@@ -27,39 +27,15 @@ export default function Home() {
     }
   }, [router])
 
-  // Sends the password change request.
+    // Handles the Organization password change.
   async function changePassword() {
+
+    if (loading) return
 
     setMessage("")
 
-    const token = sessionStorage.getItem("organizationToken")
-
-    if (!token) {
+    if (!sessionStorage.getItem("organizationToken")) {
       router.replace("/")
-      return
-    }
-
-    // Checks that every field is filled.
-    if (!oldPassword || !newPassword1 || !newPassword2) {
-      setMessage("All password fields are required.")
-      return
-    }
-
-    // Checks that the new passwords match.
-    if (newPassword1 !== newPassword2) {
-      setMessage("New passwords do not match.")
-      return
-    }
-
-    // Checks the minimum password length.
-    if (newPassword1.length < 12) {
-      setMessage("New password must contain at least 12 characters.")
-      return
-    }
-
-    // Prevents reuse of the current password.
-    if (oldPassword === newPassword1) {
-      setMessage("New password must be different from the current password.")
       return
     }
 
@@ -67,67 +43,36 @@ export default function Home() {
 
     try {
 
-      // Sends the request with the authentication token.
-      const response = await awsInstance.post(
-        "changePassword",
-        {
-          oldPassword,
-          newPassword1,
-          newPassword2
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-        }
+      await changeOrganizationPassword(
+        oldPassword,
+        newPassword1,
+        newPassword2
       )
 
-      // Handles both direct and wrapped API responses.
-      const result =
-        typeof response.data.body === "string"
-          ? JSON.parse(response.data.body)
-          : response.data
+      // Clears sensitive password inputs.
+      setOldPassword("")
+      setNewPassword1("")
+      setNewPassword2("")
 
-      const statusCode =
-        response.data.statusCode ?? response.status
+      alert(
+        "Password changed successfully. Please log in again."
+      )
 
-      if (statusCode !== 200) {
-        setMessage(result.message || "Password change failed.")
+      router.replace("/")
+
+    } catch (error) {
+
+      // Redirects users whose authentication has expired.
+      if (!sessionStorage.getItem("organizationToken")) {
+        router.replace("/")
         return
       }
 
-      // Removes the old authentication token.
-      sessionStorage.removeItem("organizationToken")
-
-      // Returns the user to the login page.
-      alert("Password changed successfully. Please log in again.")
-      router.replace("/")
-
-    } catch (error: unknown) {
-
-      // Displays the backend error message.
-      const requestError = error as {
-        response?: {
-          data?: {
-            message?: string
-            body?: string
-          }
-        }
-      }
-
-      const data = requestError.response?.data
-
-      let errorMessage = data?.message || "Unable to change password."
-
-      if (typeof data?.body === "string") {
-        try {
-          errorMessage = JSON.parse(data.body).message || errorMessage
-        } catch {
-          // Keeps the original error message.
-        }
-      }
-
-      setMessage(errorMessage)
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Unable to change password."
+      )
 
     } finally {
       setLoading(false)

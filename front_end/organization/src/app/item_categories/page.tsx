@@ -115,7 +115,7 @@ export default function Home() {
             }}>
                 Categories and Items
             </h1>
-
+            <br/>
             {loading && (
                 <p role="status">Loading catalog...</p>
             )}

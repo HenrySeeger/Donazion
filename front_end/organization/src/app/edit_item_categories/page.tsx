@@ -352,7 +352,7 @@ export default function Home() {
                 marginTop: "20px",
                 marginBottom: "30px"
             }}>
-                Categories and Items
+                Edit Categories and Items
             </h1>
 
             {loading && <p>Loading catalog...</p>}

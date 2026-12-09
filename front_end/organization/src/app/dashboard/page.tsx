@@ -114,7 +114,7 @@ export default function Home() {
                         className={styles.box}
                         style={{
                             textAlign: "left",
-                            width: "90%"
+                            width: "40%"
                         }}
                     >
                         <h2>Donation Centers Overview</h2>
@@ -163,7 +163,7 @@ export default function Home() {
                         className={styles.box}
                         style={{
                             textAlign: "left",
-                            width: "90%"
+                            width: "40%"
                         }}
                     >
                         <h2>Inventory Overview</h2>

@@ -59,6 +59,9 @@ interface BoxContextValue {
     box: Box
     itemCount: number
     totalValue: number
+    completing: boolean
+    beginSubmission: () => boolean
+    finishSubmission: (success: boolean) => void
     startBox: (center: DonationCenter) => boolean
     addItem: (item: Item, donorValue: number) => boolean
     removeItem: (boxItemID: number) => boolean
@@ -69,16 +72,86 @@ const BoxContext = React.createContext<BoxContextValue | null>(null)
 
 export function BoxProvider(props: { children: React.ReactNode }) {
     const [store] = React.useState(createBoxStore)
+    const [completing, setCompleting] = React.useState(false)
+    const submissionLock = React.useRef(false)
     const box = React.useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot)
 
     const value: BoxContextValue = {
         box: box,
         itemCount: box.boxItems.length,
-        totalValue: box.boxItems.reduce((total, i) => total + i.donorValue, 0),
-        startBox: (center) => store.change((model) => model.startBox(center)),
-        addItem: (item, donorValue) => store.change((model) => model.addItem(item, donorValue)),
-        removeItem: (boxItemID) => store.change((model) => model.removeBoxItem(boxItemID)),
-        clearBox: () => store.change((model) => model.clearBox()),
+        totalValue: box.boxItems.reduce(
+            (total, i) => total + i.donorValue, 0
+        ),
+
+        completing: completing,
+
+        // Acquire the submission lock immediately.
+        beginSubmission: () => {
+            if (submissionLock.current)
+                return false
+
+            const currentBox = store.getSnapshot()
+
+            if (
+                currentBox.center == null ||
+                currentBox.boxItems.length === 0
+            )
+                return false
+
+            submissionLock.current = true
+            setCompleting(true)
+
+            return true
+        },
+
+        // Release the lock after the request finishes.
+        finishSubmission: (success) => {
+            if (!submissionLock.current)
+                return
+
+            try {
+                // Only clear the box after confirmed success.
+                if (success) {
+                    store.change((model) => model.clearBox())
+                }
+            } finally {
+                submissionLock.current = false
+                setCompleting(false)
+            }
+        },
+
+        // Prevent box modifications during submission.
+        startBox: (center) => {
+            if (submissionLock.current)
+                return false
+
+            return store.change((model) => model.startBox(center))
+        },
+
+        addItem: (item, donorValue) => {
+            if (submissionLock.current)
+                return false
+
+            return store.change(
+                (model) => model.addItem(item, donorValue)
+            )
+        },
+
+        removeItem: (boxItemID) => {
+            if (submissionLock.current)
+                return false
+
+            return store.change(
+                (model) => model.removeBoxItem(boxItemID)
+            )
+        },
+
+        clearBox: () => {
+            if (submissionLock.current)
+                return
+
+            store.change((model) => model.clearBox())
+        },
     }
 
     return <BoxContext.Provider value={value}>{props.children}</BoxContext.Provider>

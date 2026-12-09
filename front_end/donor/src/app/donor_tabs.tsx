@@ -1,5 +1,7 @@
+'use client'
 
 import Link from 'next/link'
+import { useBox } from './box_provider'
 
 const TABS: { label: string, href: string }[] = [
   { label: 'All centers', href: '/donation_centers' },
@@ -8,6 +10,8 @@ const TABS: { label: string, href: string }[] = [
 ]
 
 export default function DonorTabs(props: { current: string }) {
+  const { completing } = useBox()
+
   return (
     <nav style={{ display: 'flex', gap: '12px', margin: '16px 0' }}>
       {TABS.map((tab) => {
@@ -20,6 +24,22 @@ export default function DonorTabs(props: { current: string }) {
           textDecoration: 'none',
           color: isCurrent ? 'white' : 'inherit',
           backgroundColor: isCurrent ? '#45b0e0' : 'transparent',
+          opacity: completing ? 0.5 : 1,
+          cursor: completing ? 'not-allowed' : 'pointer',
+        }
+
+        // Prevent navigation while a donation is being submitted.
+        if (completing) {
+          return (
+            <span
+              key={tab.label}
+              style={style}
+              aria-disabled="true"
+              title="Please wait for your donation to finish processing."
+            >
+              {tab.label}
+            </span>
+          )
         }
 
         return (

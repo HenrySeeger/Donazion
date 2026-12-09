@@ -45,10 +45,16 @@ async function getPool() {
     return poolPromise;
 }
 
-// Preserves the existing pool.execute() interface.
+// Provides access to individual queries and dedicated connections.
 export const pool = {
     execute: async (sql, values) => {
         const connectionPool = await getPool();
         return connectionPool.execute(sql, values);
+    },
+
+    // Allows transactions and database locks to use the same connection.
+    getConnection: async () => {
+        const connectionPool = await getPool();
+        return connectionPool.getConnection();
     },
 };

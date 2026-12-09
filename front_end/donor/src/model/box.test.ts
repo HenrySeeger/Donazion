@@ -157,6 +157,79 @@ describe('BoxModel', () => {
             expect(model.loadBox(null as never)).toBe(false)
             expect(model.hasBox()).toBe(false)
         })
+
+        it('rejects duplicate box item IDs', () => {
+    model.startBox(center)
+    model.addItem(coat, 20)
+    model.addItem(blanket, 10)
+
+    const saved = model.getBox()
+    saved.boxItems[1].boxItemID = saved.boxItems[0].boxItemID
+
+    expect(model.loadBox(saved)).toBe(false)
+})
+
+        it('rejects invalid box item IDs', () => {
+            model.startBox(center)
+            model.addItem(coat, 20)
+
+            const saved = model.getBox()
+            saved.boxItems[0].boxItemID = -1
+
+            expect(model.loadBox(saved)).toBe(false)
+        })
+
+        it('rejects malformed catalog items', () => {
+            model.startBox(center)
+            model.addItem(coat, 20)
+
+            const saved = model.getBox()
+            saved.boxItems[0].item.itemName = ''
+
+            expect(model.loadBox(saved)).toBe(false)
+        })
+
+        it('rejects invalid catalog price ranges', () => {
+            model.startBox(center)
+            model.addItem(coat, 20)
+
+            const saved = model.getBox()
+            saved.boxItems[0].item.lowerPriceValue = 100
+
+            expect(model.loadBox(saved)).toBe(false)
+        })
+
+        it('rejects invalid saved donation values', () => {
+            model.startBox(center)
+            model.addItem(coat, 20)
+
+            const saved = model.getBox()
+            saved.boxItems[0].donorValue = 999
+
+            expect(model.loadBox(saved)).toBe(false)
+        })
+
+        it('rejects invalid donation centers', () => {
+            model.startBox(center)
+
+            const saved = model.getBox()
+            saved.center!.name = ''
+
+            expect(model.loadBox(saved)).toBe(false)
+        })
+
+        it('preserves the existing box when restoration fails', () => {
+            model.startBox(center)
+            model.addItem(coat, 20)
+
+            const original = model.getBox()
+            const invalid = model.getBox()
+
+            invalid.boxItems[0].donorValue = -10
+
+            expect(model.loadBox(invalid)).toBe(false)
+            expect(model.getBox()).toEqual(original)
+        })
     })
 
     describe('building the donation request', () => {
@@ -194,6 +267,142 @@ describe('BoxModel', () => {
 
             expect(model.getItemCount()).toBe(1)
             expect(model.getBox().center).toEqual(center)
+            })
+
+            it('protects nested item data returned by getBox', () => {
+                model.startBox(center)
+                model.addItem(coat, 20)
+
+                const copy = model.getBox()
+                copy.boxItems[0].item.itemName = 'Changed'
+
+                expect(model.getBox().boxItems[0].item.itemName)
+                    .toBe('Winter Coat')
+            })
+
+            it('protects internal data returned by getBoxItem', () => {
+                model.startBox(center)
+                model.addItem(coat, 20)
+
+                const entry = model.getBoxItem(1)!
+                entry.donorValue = 999
+                entry.item.itemName = 'Changed'
+
+                expect(model.getBoxItem(1)?.donorValue).toBe(20)
+                expect(model.getBoxItem(1)?.item.itemName)
+                    .toBe('Winter Coat')
+            })
+
+            it('protects against changes to the original catalog item', () => {
+                model.startBox(center)
+
+                const original = { ...coat }
+                model.addItem(original, 20)
+                original.itemName = 'Changed'
+
+                expect(model.getBoxItem(1)?.item.itemName)
+                    .toBe('Winter Coat')
+            })
+
+            it('protects restored boxes from changes to saved data', () => {
+                model.startBox(center)
+                model.addItem(coat, 20)
+
+                const saved = model.getBox()
+                const restored = new BoxModel()
+
+                expect(restored.loadBox(saved)).toBe(true)
+
+                saved.boxItems[0].item.itemName = 'Changed'
+                saved.boxItems[0].donorValue = 999
+
+                expect(restored.getBoxItem(1)?.item.itemName)
+                    .toBe('Winter Coat')
+                expect(restored.getBoxItem(1)?.donorValue).toBe(20)
+            })
+        })
+
+    describe('validating new boxes and items', () => {
+        it('rejects a donation center with an empty name', () => {
+            expect(model.startBox({
+                ...center,
+                name: ''
+            })).toBe(false)
+
+            expect(model.hasBox()).toBe(false)
+        })
+
+        it('rejects a donation center with an empty address', () => {
+            expect(model.startBox({
+                ...center,
+                address: ''
+            })).toBe(false)
+
+            expect(model.hasBox()).toBe(false)
+        })
+
+        it('rejects an invalid catalog item ID', () => {
+            model.startBox(center)
+
+            expect(model.addItem({
+                ...coat,
+                iid: -1
+            }, 20)).toBe(false)
+        })
+
+        it('rejects an empty catalog item name', () => {
+            model.startBox(center)
+
+            expect(model.addItem({
+                ...coat,
+                itemName: ''
+            }, 20)).toBe(false)
+        })
+
+        it('rejects an empty category name', () => {
+            model.startBox(center)
+
+            expect(model.addItem({
+                ...coat,
+                categoryName: ''
+            }, 20)).toBe(false)
+        })
+
+        it('rejects a negative lower price bound', () => {
+            model.startBox(center)
+
+            expect(model.addItem({
+                ...coat,
+                lowerPriceValue: -10
+            }, 20)).toBe(false)
+        })
+
+        it('rejects an inverted price range', () => {
+            model.startBox(center)
+
+            expect(model.addItem({
+                ...coat,
+                lowerPriceValue: 50,
+                upperPriceValue: 10
+            }, 20)).toBe(false)
+        })
+
+        it('rejects a non-finite price bound', () => {
+            model.startBox(center)
+
+            expect(model.addItem({
+                ...coat,
+                upperPriceValue: Infinity
+            }, 20)).toBe(false)
+        })
+
+        it('does not consume an entry ID when validation fails', () => {
+            model.startBox(center)
+
+            expect(model.addItem(coat, -10)).toBe(false)
+            expect(model.addItem(coat, 20)).toBe(true)
+            expect(model.getBoxItem(1)?.donorValue).toBe(20)
+            expect(model.getItemCount()).toBe(1)
         })
     })
 })

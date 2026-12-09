@@ -12,6 +12,7 @@ export default function DonationCenterList(props: {
   errorMessage: string
   hasLoaded: boolean
   boxCenter: DonationCenter | null // center of the box in progress, if any
+  completing: boolean
   onPrepareBox: (center: DonationCenter) => void
 }) {
   const [pageNum, setPageNum] = React.useState(1)
@@ -30,6 +31,12 @@ export default function DonationCenterList(props: {
     <div>
       <h1>Donation Centers</h1>
       <p>Every center registered with Donazion. Choose to start a box.</p>
+
+      {props.completing && (
+        <p role="status">
+          Your donation is being processed. Please wait before starting another box.
+        </p>
+      )}
 
       {!props.hasLoaded && <p>Loading donation centers...</p>}
       {props.errorMessage !== '' && <p>{props.errorMessage}</p>}
@@ -53,12 +60,25 @@ export default function DonationCenterList(props: {
                 <td style={cell}>{dc.name}</td>
                 <td style={cell}>{dc.address}</td>
                 <td style={cell}>
-                  <button
-                    disabled={props.boxCenter != null && !isBoxCenter(dc)}
-                    title={props.boxCenter != null && !isBoxCenter(dc) ? 'Finish or cancel your current box first' : ''}
+                 <button
+                    disabled={
+                      (props.completing && !isBoxCenter(dc)) ||
+                      (props.boxCenter != null && !isBoxCenter(dc))
+                    }
+                    title={
+                      props.completing
+                        ? 'A donation is currently being processed'
+                        : props.boxCenter != null && !isBoxCenter(dc)
+                          ? 'Finish or cancel your current box first'
+                          : ''
+                    }
                     onClick={() => props.onPrepareBox(dc)}
                   >
-                    {isBoxCenter(dc) ? 'Continue box' : 'Prepare box'}
+                    {isBoxCenter(dc)
+                      ? props.completing
+                        ? 'View pending donation'
+                        : 'Continue box'
+                      : 'Prepare box'}
                   </button>
                 </td>
               </tr>)}

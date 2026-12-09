@@ -1,36 +1,66 @@
 'use client'
+
 import React from 'react'
-import PrepareBox from "./boundary";
-import DonorTabs from '../donor_tabs';
-import { awsInstance } from '../AWS';
-import { useBox } from '../box_provider';
-import { Box, Item, buildDonationRequest } from '../../model/box';
+import PrepareBox from './boundary'
+import DonorTabs from '../donor_tabs'
+import { useBox } from '../box_provider'
+import { Box, Item, buildDonationRequest } from '../../model/box'
+import { loadCatalogItems, completeBoxDonation } from './boxApi'
 
 export default function Home() {
-    const { box, itemCount, totalValue, addItem, removeItem, clearBox } = useBox()
+    const {
+        box,
+        itemCount,
+        totalValue,
+        addItem,
+        removeItem,
+        clearBox,
+        completing,
+        beginSubmission,
+        finishSubmission
+    } = useBox()
 
     const [items, setItems] = React.useState<Item[]>([])
+    const [loadingItems, setLoadingItems] = React.useState(true)
     const [selectedIID, setSelectedIID] = React.useState<number | null>(null)
     const [valueText, setValueText] = React.useState('')
     const [message, setMessage] = React.useState('')
-    const [completing, setCompleting] = React.useState(false)
     const [receipt, setReceipt] = React.useState<Box | null>(null) // the box that was just donated
 
     React.useEffect(() => {
+        let active = true
+
         async function loadItems() {
+            setLoadingItems(true)
+
             try {
-                const response = await awsInstance.post('/listCategoryItems', {})
-                const payload = JSON.parse(response.data.body)
-                if (response.data.statusCode === 200) {
-                    setItems(payload.items)
-                } else {
-                    setMessage(payload.error)
+                const catalog = await loadCatalogItems()
+
+                if (active) {
+                    setItems(catalog)
                 }
-            } catch {
-                setMessage('Could not load the item list. Please try again.')
+            } catch (error) {
+                if (active) {
+                    setItems([])
+                    setMessage(
+                        error instanceof Error
+                            ? error.message
+                            : 'Could not load the item list.'
+                    )
+                }
+            } finally {
+                if (active) {
+                    setLoadingItems(false)
+                }
             }
         }
+
         loadItems()
+
+        // Prevent outdated requests from updating the page.
+        return () => {
+            active = false
+        }
     }, [])
 
     function selectItem(iid: number | null) {
@@ -56,34 +86,59 @@ export default function Home() {
         }
     }
 
-    async function complete() {
-        const request = buildDonationRequest(box)
-        if (request == null) {
-            setMessage('Add at least one item before completing the donation.')
-            return
-        }
+async function complete() {
+    const request = buildDonationRequest(box)
 
-        setCompleting(true)
-        try {
-            const response = await awsInstance.post('/completeBoxDonation', request)
-            const payload = JSON.parse(response.data.body)
-            if (response.data.statusCode === 200) {
-                setReceipt(box) // keep a copy to show, then empty the box
-                clearBox()
-                setSelectedIID(null)
-                setValueText('')
-                setMessage('')
-            } else {
-                // The box is left as it was, so the donor can fix it and try again.
-                setMessage(payload.error ?? 'Could not complete the donation.')
-            }
-        } catch {
-            setMessage('Could not reach the server. Your box has not been changed.')
-        }
-        setCompleting(false)
+    if (request == null) {
+        setMessage('Add at least one item before completing the donation.')
+        return
     }
 
+    // Acquire the shared submission lock.
+    if (!beginSubmission())
+        return
+
+    setMessage('')
+    let success = false
+
+    try {
+        // Submit and validate the donation confirmation.
+        await completeBoxDonation(request)
+
+        success = true
+
+        // Preserve a copy for the receipt.
+        setReceipt(box)
+        setSelectedIID(null)
+        setValueText('')
+        setMessage('')
+    } catch (error) {
+        const detail = error instanceof Error
+            ? error.message
+            : 'An unexpected error occurred.'
+
+        setMessage(
+            `Donation could not be confirmed. ${detail} ` +
+            'Your box has been preserved. Verify whether the donation ' +
+            'was recorded before trying again.'
+        )
+    } finally {
+        // Release the lock and clear the box only on success.
+        finishSubmission(success)
+    }
+}
+
     function cancel() {
+        if (completing)
+            return
+
+        // Confirm before discarding the donor's items.
+        if (
+            itemCount > 0 &&
+            !window.confirm('Cancel this box and remove all its items?')
+        )
+            return
+
         clearBox()
         setSelectedIID(null)
         setValueText('')
@@ -96,6 +151,7 @@ export default function Home() {
             <PrepareBox
                 box={box}
                 items={items}
+                loadingItems={loadingItems}
                 selectedIID={selectedIID}
                 valueText={valueText}
                 itemCount={itemCount}

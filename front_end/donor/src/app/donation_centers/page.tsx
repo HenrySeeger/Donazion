@@ -11,13 +11,36 @@ export default function Home() {
     const [errorMessage, setErrorMessage] = React.useState('')
     const [hasLoaded, setHasLoaded] = React.useState(false)
 
-    const { box, startBox } = useBox()
+    const { box, startBox, completing } = useBox()
     const router = useRouter()
 
     function prepareBox(center: DonationCenter) {
-        if (box.center == null) {
-            startBox({ name: center.name, address: center.address })
+        // Do not start another box during submission.
+        if (completing) {
+            router.push('/prepare_box')
+            return
         }
+
+        if (box.center == null) {
+            const started = startBox({
+                name: center.name,
+                address: center.address
+            })
+
+            if (!started) {
+                setErrorMessage('Unable to start a donation box.')
+                return
+            }
+        } else if (
+            box.center.name !== center.name ||
+            box.center.address !== center.address
+        ) {
+            setErrorMessage(
+                'Finish or cancel your current box first.'
+            )
+            return
+        }
+
         router.push('/prepare_box')
     }
 
@@ -48,6 +71,7 @@ export default function Home() {
                 errorMessage={errorMessage}
                 hasLoaded={hasLoaded}
                 boxCenter={box.center}
+                completing={completing}
                 onPrepareBox={prepareBox}
             />
         </div>

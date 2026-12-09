@@ -9,6 +9,7 @@ function money(value: number) {
 export default function PrepareBox(props: {
   box: Box
   items: Item[]
+  loadingItems: boolean
   selectedIID: number | null
   valueText: string
   itemCount: number
@@ -91,9 +92,21 @@ export default function PrepareBox(props: {
       </p>
 
       <h2>Add an item</h2>
+
+      {props.loadingItems && (
+        <p role="status">Loading catalog items...</p>
+      )}
+
+      {!props.loadingItems && props.items.length === 0 && !props.message && (
+        <p>No catalog items are currently available.</p>
+      )}
       <label>
         Category{' '}
-        <select value={category} onChange={(e) => chooseCategory(e.target.value)}>
+        <select
+          value={category}
+          disabled={props.loadingItems || props.items.length === 0 || props.completing}
+          onChange={(e) => chooseCategory(e.target.value)}
+        >
           <option value="">Choose a category</option>
           {categories.map((name) => <option key={name} value={name}>{name}</option>)}
         </select>
@@ -103,7 +116,7 @@ export default function PrepareBox(props: {
         Item{' '}
         <select
           value={props.selectedIID ?? ''}
-          disabled={category === ''}
+          disabled={category === '' || props.loadingItems || props.completing}
           onChange={(e) => props.onSelectItem(e.target.value === '' ? null : Number(e.target.value))}
         >
           <option value="">Choose an item</option>
@@ -118,12 +131,17 @@ export default function PrepareBox(props: {
           min="0"
           step="0.01"
           value={props.valueText}
-          disabled={selected == null}
+          disabled={selected == null || props.loadingItems || props.completing}
           onChange={(e) => props.onValueChange(e.target.value)}
         />
       </label>{' '}
 
-      <button onClick={props.onAdd}>Add to box</button>
+      <button
+        disabled={selected == null || props.loadingItems || props.completing}
+        onClick={props.onAdd}
+      >
+        Add to box
+      </button>
 
       {selected != null &&
         <p>Allowed value for {selected.itemName}: {money(selected.lowerPriceValue)} to {money(selected.upperPriceValue)}</p>
@@ -147,7 +165,14 @@ export default function PrepareBox(props: {
                 <td style={cell}>{entry.item.itemName}</td>
                 <td style={cell}>{entry.item.categoryName}</td>
                 <td style={cell}>{money(entry.donorValue)}</td>
-                <td style={cell}><button onClick={() => props.onRemove(entry.boxItemID)}>Remove</button></td>
+                <td style={cell}>
+                  <button
+                    disabled={props.completing}
+                    onClick={() => props.onRemove(entry.boxItemID)}
+                  >
+                    Remove
+                  </button>
+                </td>
               </tr>)}
             </tbody>
           </table>

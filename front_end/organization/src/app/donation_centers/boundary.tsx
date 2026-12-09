@@ -17,8 +17,20 @@ function range(stop: number) {
 
 export default function DonationCenterPagination(props: {donationCenters: jsonFormat[]}) {
   const donationCenters = props.donationCenters
-  const pageLen = 10
+  const [pageLen, setPageLen] = React.useState(Math.min(10, donationCenters.length))
   const [pageNum, setPageNum] = React.useState(1)
+
+  function changePageLen(newPageLen: number): void {
+    if (isNaN(newPageLen)) {
+      newPageLen = 1
+    }
+    newPageLen = Math.max(1, newPageLen)
+    newPageLen = Math.min(donationCenters.length, newPageLen)
+    setPageLen(newPageLen)
+    if (pageNum > donationCenters.length / newPageLen) {
+      setPageNum(Math.ceil(donationCenters.length / newPageLen))
+    }
+  }
 
   function decrementPage(): void {
     if (pageNum > 1) {
@@ -34,6 +46,9 @@ export default function DonationCenterPagination(props: {donationCenters: jsonFo
 
   return (
     <div>
+      <div style={{whiteSpace: "pre", textAlign: "center"}}>
+        Per page: <input type="number" value={pageLen} onChange={(e) => changePageLen(Number.parseFloat(e.target.value))} style={{marginBottom: "15px", width: "50px"}}/>
+      </div>
       <table style={{fontSize: "20px"}}>
         <thead>
           <tr>
@@ -50,9 +65,9 @@ export default function DonationCenterPagination(props: {donationCenters: jsonFo
             </tr>
           )}
           
-          {pageNum != Math.ceil(donationCenters.length / pageLen) ? "" : range(
-    (pageLen - donationCenters.length % pageLen) % pageLen
-	).map((val: number) => <tr key={`empty-${val}`}>
+          {pageNum != Math.ceil(donationCenters.length / pageLen) ? 
+            "" : 
+            range((pageLen - donationCenters.length % pageLen) % pageLen).map((val: number) => <tr key={`empty-${val}`}>
             <td key={val + 0.1}> </td>{/* This piece is fills the last page so that it has the same number of rows as all previous ones */}
           </tr>
           )}

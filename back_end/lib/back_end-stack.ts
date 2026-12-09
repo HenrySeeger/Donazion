@@ -31,7 +31,7 @@ export class BackEndStack extends cdk.Stack {
       code: lambda.Code.fromAsset(path.join(__dirname, '..', 'lambda-assets', 'preserved', 'LambdaDefaultFunctionA40B1763.zip')),
       vpc: vpc,
       securityGroups: [securityGroup],
-        timeout: Duration.seconds(3),
+        timeout: Duration.seconds(15),
         memorySize: 128,
     })
 
@@ -536,7 +536,7 @@ export class BackEndStack extends cdk.Stack {
       vpc: vpc,
 
       securityGroups: [securityGroup],
-        timeout: Duration.seconds(3),
+        timeout: Duration.seconds(15),
         memorySize: 128,
     })
     dcShowDashboardResource.addMethod('GET', new apigw.LambdaIntegration(dcShowDashboard_fn, integration_parameters), response_parameters)
@@ -577,7 +577,7 @@ export class BackEndStack extends cdk.Stack {
       vpc: vpc,
 
       securityGroups: [securityGroup],
-        timeout: Duration.seconds(3),
+        timeout: Duration.seconds(15),
         memorySize: 128,
     })
     wishlistResource.addMethod('GET', new apigw.LambdaIntegration(wishlist_fn, integration_parameters), response_parameters)
@@ -589,7 +589,7 @@ export class BackEndStack extends cdk.Stack {
       vpc: vpc,
 
       securityGroups: [securityGroup],
-        timeout: Duration.seconds(3),
+        timeout: Duration.seconds(15),
         memorySize: 128,
     })
     addWishlistItemResource.addMethod('POST', new apigw.LambdaIntegration(addWishlistItem_fn, integration_parameters), response_parameters)
@@ -601,7 +601,7 @@ export class BackEndStack extends cdk.Stack {
       vpc: vpc,
 
       securityGroups: [securityGroup],
-        timeout: Duration.seconds(3),
+        timeout: Duration.seconds(15),
         memorySize: 128,
     })
     removeWishlistItemResource.addMethod('POST', new apigw.LambdaIntegration(removeWishlistItem_fn, integration_parameters), response_parameters)
@@ -659,14 +659,18 @@ export class BackEndStack extends cdk.Stack {
 	}));
     mapDonationCentersResource.addMethod('POST', new apigw.LambdaIntegration(mapDonationCenters_fn, integration_parameters), response_parameters)
 
-    const searchDonationCentersByWishlist_fn = new lambdaNodejs.NodejsFunction(this, 'searchDonationCentersByWishlistFunction', {
-      runtime: lambda.Runtime.NODEJS_22_X,
-      handler: 'searchDonationCentersByWishlist.handler',
-      code: lambda.Code.fromAsset(path.join(__dirname, '..', 'lambda-assets', 'preserved', 'searchDonationCentersByWishlistFunctionCF0E2C5F.zip')),
-      vpc: vpc,
-
-      securityGroups: [securityGroup],
-        timeout: Duration.seconds(3),
+    const searchDonationCentersByWishlist_fn = new lambda.Function(
+    this,
+    'searchDonationCentersByWishlistFunction',
+    {
+        runtime: lambda.Runtime.NODEJS_22_X,
+        handler: 'searchDonationCentersByWishlist.handler',
+        code: lambda.Code.fromAsset(
+            path.join(__dirname, '..', 'lambda-assets', 'searchDonationCentersByWishlist')
+        ),
+        vpc: vpc,
+        securityGroups: [securityGroup],
+        timeout: Duration.seconds(15),
         memorySize: 128,
         environment: {
             DB_HOST: process.env.DB_HOST!,
@@ -675,7 +679,8 @@ export class BackEndStack extends cdk.Stack {
             DB_NAME: process.env.DB_NAME!,
             DB_CA_PATH: '/var/task/certs/global-bundle.pem',
         },
-    })
+    }
+);
     searchDonationCentersByWishlist_fn.addToRolePolicy(new iam.PolicyStatement({
         actions: ['ssm:GetParameter'],
         resources: [
@@ -692,7 +697,7 @@ export class BackEndStack extends cdk.Stack {
       vpc: vpc,
 
       securityGroups: [securityGroup],
-        timeout: Duration.seconds(3),
+        timeout: Duration.seconds(15),
         memorySize: 128,
     })
     prepareBoxResource.addMethod('POST', new apigw.LambdaIntegration(prepareBox_fn, integration_parameters), response_parameters)

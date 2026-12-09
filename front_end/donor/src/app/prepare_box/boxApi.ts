@@ -1,60 +1,13 @@
-import { awsInstance } from '../AWS'
+import { donorRequest } from '../donorApi'
 import type { Item, DonationRequest } from '../../model/box'
 
-// Handles wrapped and direct API responses.
+// Preserves the existing Prepare Box API interface while using the shared donor request helper.
 export async function boxRequest(
     endpoint: string,
     request: object = {}
 ): Promise<unknown> {
-    const response = await awsInstance.post(endpoint, request, {
-        validateStatus: () => true
-    })
-
-    const data = response.data
-
-    if (data == null || typeof data !== 'object') {
-        throw new Error('The server returned an invalid response.')
-    }
-
-    let payload = data
-
-    // Parse wrapped Lambda responses.
-    if ('body' in data) {
-        try {
-            payload = typeof data.body === 'string'
-                ? JSON.parse(data.body)
-                : data.body
-        } catch {
-            throw new Error('The server returned malformed JSON.')
-        }
-    }
-
-    const statusCode = Number(data.statusCode ?? response.status)
-
-    // Validate HTTP and Lambda status codes.
-    if (
-        response.status < 200 ||
-        response.status >= 300 ||
-        !Number.isInteger(statusCode) ||
-        statusCode < 200 ||
-        statusCode >= 300
-    ) {
-        const errorMessage = payload?.error ?? payload?.message
-
-        throw new Error(
-            typeof errorMessage === 'string' && errorMessage.trim() !== ''
-                ? errorMessage
-                : `Request failed (status ${statusCode}).`
-        )
-    }
-
-    if (payload == null || typeof payload !== 'object') {
-        throw new Error('The server returned an invalid response.')
-    }
-
-    return payload
+    return donorRequest(endpoint, request)
 }
-
 // Retrieves and validates the Prepare Box catalog.
 export async function loadCatalogItems(): Promise<Item[]> {
     const payload = await boxRequest('/listCategoryItems')

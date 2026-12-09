@@ -20,7 +20,8 @@ const functions = [
     'saveCatalogDeletions',
     'saveCatalogChanges',
     'listCategoryItems',
-    'completeBoxDonation'
+    'completeBoxDonation',
+    'searchDonationCentersByWishlist'
 ];
 
 async function main() {

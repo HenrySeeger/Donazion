@@ -1,67 +1,126 @@
 'use client'
+
 import React from 'react'
-import SearchResults, { DonationCenter, CatalogItem } from "./boundary";
-import DonorTabs from '../donor_tabs';
-import { awsInstance } from '../AWS';
+import SearchResults, { DonationCenter, CatalogItem } from './boundary'
+import DonorTabs from '../donor_tabs'
+import { loadWishlistCatalog, searchWishlist } from './wishlistApi'
 
 export default function Home() {
-    const [donationCenters, setDonationCenters] = React.useState<DonationCenter[]>([])
-    const [selectedIID, setSelectedIID] = React.useState<number | null>(null)
+    const [donationCenters, setDonationCenters] =
+        React.useState<DonationCenter[]>([])
+
+    const [selectedIID, setSelectedIID] =
+        React.useState<number | null>(null)
+
     const [errorMessage, setErrorMessage] = React.useState('')
     const [hasSearched, setHasSearched] = React.useState(false)
     const [searchedItemName, setSearchedItemName] = React.useState('')
     const [items, setItems] = React.useState<CatalogItem[]>([])
 
+    const [isLoading, setIsLoading] = React.useState(true)
+    const [isSearching, setIsSearching] = React.useState(false)
+
+    // Prevents multiple simultaneous search requests.
+    const searchLock = React.useRef(false)
+
+    // Loads the validated catalog when the page opens.
     React.useEffect(() => {
-    async function loadItems() {
+        let cancelled = false
+
+        async function loadItems() {
             try {
-                const response = await awsInstance.post('/catalogItems', {})
-                const payload = JSON.parse(response.data.body)
-                if (response.data.statusCode === 200) {
-                    setItems(payload.items)
-                } else {
+                const catalog = await loadWishlistCatalog()
+
+                if (!cancelled) {
+                    setItems(catalog)
+                    setErrorMessage('')
+                }
+            } catch (error) {
+                if (!cancelled) {
                     setErrorMessage(
-                        payload.message ?? payload.error ?? 'Could not load the item list.'
+                        error instanceof Error
+                            ? error.message
+                            : 'Could not load the item list.'
                     )
                 }
-            } catch {
-                setErrorMessage('Could not load the item list. Please try again.')
+            } finally {
+                if (!cancelled) {
+                    setIsLoading(false)
+                }
             }
         }
+
         loadItems()
+
+        return () => {
+            cancelled = true
+        }
     }, [])
 
+    // Clears previous results when the selected item changes.
+    function selectItem(iid: number | null) {
+        if (searchLock.current || isLoading) {
+            return
+        }
+
+        setSelectedIID(iid)
+        setDonationCenters([])
+        setHasSearched(false)
+        setSearchedItemName('')
+        setErrorMessage('')
+    }
+
+    // Searches for donation centers requesting the selected item.
     async function searchByItem() {
-        if (selectedIID === null) {
+        if (searchLock.current || isLoading) {
+            return
+        }
+
+        const selectedItem = items.find(
+            (item) => item.iid === selectedIID
+        )
+
+        if (!selectedItem) {
             setDonationCenters([])
             setErrorMessage('Choose an item to search for.')
             setHasSearched(false)
             return
         }
 
+        // Locks the search until the request finishes.
+        searchLock.current = true
+        setIsSearching(true)
+
+        // Clears results from previous searches.
+        setDonationCenters([])
+        setErrorMessage('')
+        setHasSearched(false)
+        setSearchedItemName(selectedItem.itemName)
+
         try {
-            const response = await awsInstance.post('/searchDonationCentersByWishlist', {
-                iid: selectedIID
-            })
-            const payload = JSON.parse(response.data.body)
-            if (response.data.statusCode === 200) {
-                setDonationCenters(payload.donationCenters)
-                setErrorMessage('')
-            } else {
-                setDonationCenters([])
-                setErrorMessage(payload.error)
-            }
+            const centers = await searchWishlist(selectedItem.iid)
+
+            setDonationCenters(centers)
+            setHasSearched(true)
         } catch (error) {
             setDonationCenters([])
-            setErrorMessage('Could not reach the server. Please try again.')
+            setHasSearched(false)
+
+            setErrorMessage(
+                error instanceof Error
+                    ? error.message
+                    : 'Could not reach the server. Please try again.'
+            )
+        } finally {
+            searchLock.current = false
+            setIsSearching(false)
         }
-        setSearchedItemName(items.find((item) => item.iid === selectedIID)?.itemName ?? '')
-        setHasSearched(true)
     }
 
     return (
         <div>
             <DonorTabs current="/search_by_wishlist" />
+
             <SearchResults
                 items={items}
                 selectedIID={selectedIID}
@@ -69,7 +128,9 @@ export default function Home() {
                 donationCenters={donationCenters}
                 errorMessage={errorMessage}
                 hasSearched={hasSearched}
-                onSelect={setSelectedIID}
+                isLoading={isLoading}
+                isSearching={isSearching}
+                onSelect={selectItem}
                 onSearch={searchByItem}
             />
         </div>

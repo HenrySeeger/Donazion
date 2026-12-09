@@ -1,52 +1,78 @@
-import mysql from 'mysql2'
+import { pool } from "./connection.mjs";
 
+// Finds active donation centers that have the selected wishlist item.
 const QUERY = `
-  SELECT DISTINCT dc.name, dc.address
-  FROM wishlist w
-  JOIN donation_centers dc ON dc.name = w.donation_center_name
-  WHERE w.IID = ? AND dc.is_active = 1
-  ORDER BY dc.name`
+    SELECT DISTINCT
+        dc.name,
+        dc.address
+    FROM wishlist w
+    JOIN donation_centers dc
+        ON dc.name = w.donation_center_name
+    WHERE w.IID = ? AND dc.is_active = 1
+    ORDER BY dc.name
+`;
 
-const queryByWishlist = (pool, wishListItemID) => {
-  return new Promise((resolve, reject) => {
-    pool.query(QUERY, [wishListItemID], (error, rows) => {
-      if (error) {
-        reject(error)
-      } else {
-        resolve(rows || [])
-      }
-    })
-  })
+// Accepts an injected database connection for automated testing.
+export async function searchDonationCenters(db, event) {
+    let requestData;
+
+    // Supports direct requests and API Gateway request bodies.
+    try {
+        requestData = typeof event?.body === "string"
+            ? JSON.parse(event.body)
+            : event?.body ?? event;
+    } catch {
+        return {
+            statusCode: 400,
+            body: JSON.stringify({
+                error: "Invalid JSON request."
+            })
+        };
+    }
+
+    const wishListItemID = requestData?.iid;
+
+    // Rejects strings, booleans, arrays, decimals,
+    // negative numbers, and unsafe integers.
+    if (
+        !Number.isSafeInteger(wishListItemID) ||
+        wishListItemID <= 0
+    ) {
+        return {
+            statusCode: 400,
+            body: JSON.stringify({
+                error: "A positive integer item id (iid) is required."
+            })
+        };
+    }
+
+    try {
+        // Uses a parameterized query to prevent SQL injection.
+        const [donationCenters] = await db.execute(
+            QUERY,
+            [wishListItemID]
+        );
+
+        return {
+            statusCode: 200,
+            body: JSON.stringify({
+                donationCenters
+            })
+        };
+    } catch (error) {
+        // Logs internal errors without exposing database details.
+        console.error("Wishlist search failed:", error);
+
+        return {
+            statusCode: 500,
+            body: JSON.stringify({
+                error: "Unable to search donation centers."
+            })
+        };
+    }
 }
 
+// Production Lambda handler uses the shared database pool.
 export const handler = async (event) => {
-  let result
-  let code
-  const pool = mysql.createPool({
-    host: 	process.env.RDS_HOST,
-    user: 	process.env.RDS_USER,
-    password: process.env.RDS_PASSWORD,
-    database: process.env.RDS_DATABASE
-  })
-
-  try {
-    const wishListItemID = Number(event.iid)
-    if (!Number.isInteger(wishListItemID)) {
-      throw new Error('A numeric item id (iid) is required.')
-    }
-    const donationCenters = await queryByWishlist(pool, wishListItemID)
-    result = { donationCenters: donationCenters }
-    code = 200 // Can also produce a 400
-  } catch (error) {
-    result = { error: error.message }
-    code = 400
-  }
-
-  const response = {
-    statusCode: code,
-    body: JSON.stringify(result)
-  }
-
-  pool.end()
-  return response
-} 
+    return searchDonationCenters(pool, event);
+};

@@ -22,7 +22,9 @@ const functions = [
     'listCategoryItems',
     'completeBoxDonation',
     'searchDonationCentersByWishlist',
-    'addWishlistItem'
+    'addWishlistItem',
+    'removeWishlistItem',
+    'wishlist'
 ];
 
 async function main() {

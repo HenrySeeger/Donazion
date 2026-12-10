@@ -1,86 +1,197 @@
-import React from 'react'
-import styles from "../page.module.css"
+import React from "react";
+import styles from "../page.module.css";
 
 interface jsonFormat {
-  name : string,
-  inventoryCount : number
-  inventoryValue : number
+    name: string;
+    inventoryCount: number;
+    inventoryValue: number;
 }
 
-function range(stop: number) {
-  const result: number[] = [];
-  for (let i = 0; i < stop; i++) {
-    result.push(i)
-  }
-  return result
-}
+export default function DonationCenterPagination(
+    props: { donationCenters: jsonFormat[] }
+) {
+    const donationCenters = props.donationCenters;
 
-export default function DonationCenterPagination(props: {donationCenters: jsonFormat[]}) {
-  const donationCenters = props.donationCenters
-  const [pageLen, setPageLen] = React.useState(Math.min(10, donationCenters.length))
-  const [pageNum, setPageNum] = React.useState(1)
+    // Keep the page length valid even when the list is empty.
+    const maxPageLen = Math.max(1, donationCenters.length);
 
-  function changePageLen(newPageLen: number): void {
-    if (isNaN(newPageLen)) {
-      newPageLen = 1
+    const [requestedPageLen, setPageLen] = React.useState(
+        Math.min(10, maxPageLen)
+    );
+
+    const [requestedPageNum, setPageNum] = React.useState(1);
+
+    // Calculate valid pagination values from the current list.
+    const pageLen = Math.min(
+        maxPageLen,
+        Math.max(1, requestedPageLen)
+    );
+
+    const totalPages = Math.max(
+        1,
+        Math.ceil(donationCenters.length / pageLen)
+    );
+
+    const pageNum = Math.min(
+        totalPages,
+        Math.max(1, requestedPageNum)
+    );
+
+    // Accept only finite, positive, whole-number page lengths.
+    function changePageLen(newPageLen: number): void {
+        const validPageLen = Number.isFinite(newPageLen)
+            ? Math.min(
+                maxPageLen,
+                Math.max(1, Math.trunc(newPageLen))
+            )
+            : 1;
+
+        setPageLen(validPageLen);
+
+        // Keep the current page within the new page count.
+        const newTotalPages = Math.max(
+            1,
+            Math.ceil(donationCenters.length / validPageLen)
+        );
+
+        setPageNum(Math.min(pageNum, newTotalPages));
     }
-    newPageLen = Math.max(1, newPageLen)
-    newPageLen = Math.min(donationCenters.length, newPageLen)
-    setPageLen(newPageLen)
-    if (pageNum > donationCenters.length / newPageLen) {
-      setPageNum(Math.ceil(donationCenters.length / newPageLen))
-    }
-  }
 
-  function decrementPage(): void {
-    if (pageNum > 1) {
-      setPageNum(pageNum - 1)
-    }
-  }
+    // Select only the records belonging to the current page.
+    const startIndex = pageLen * (pageNum - 1);
 
-  function incrementPage(): void {
-    if (pageNum < donationCenters.length / pageLen) {
-      setPageNum(pageNum + 1)
-    }
-  }
+    const visibleCenters = donationCenters.slice(
+        startIndex,
+        startIndex + pageLen
+    );
 
-  return (
-    <div>
-      <div style={{whiteSpace: "pre", textAlign: "center"}}>
-        Per page: <input type="number" value={pageLen} onChange={(e) => changePageLen(Number.parseFloat(e.target.value))} style={{marginBottom: "15px", width: "50px"}}/>
-      </div>
-      <table style={{fontSize: "20px"}}>
-        <thead>
-          <tr>
-            <th style={{backgroundColor: "#333333"}}>Donation Center Name</th>
-            <th style={{backgroundColor: "#333333"}}>Total Items</th>
-            <th style={{backgroundColor: "#333333"}}>Total Value</th>
-          </tr>
-        </thead>
-        <tbody style={{whiteSpace: "pre"}}>
-          {donationCenters.filter((dc: jsonFormat, index: number) => pageLen * (pageNum - 1) <= index && index < pageLen * pageNum).map((dc: jsonFormat, index: number) => <tr key={index}>
-              <td key={"name," + index}>{dc.name}</td>
-              <td key={"inventory count," + index}>{dc.inventoryCount}</td>
-              <td key={"inventory value," + index}>${dc.inventoryValue.toFixed(2)}</td>
-            </tr>
-          )}
-          
-          {pageNum != Math.ceil(donationCenters.length / pageLen) ? 
-            "" : 
-            range((pageLen - donationCenters.length % pageLen) % pageLen).map((val: number) => <tr key={`empty-${val}`}>
-            <td key={val + 0.1}> </td>{/* This piece is fills the last page so that it has the same number of rows as all previous ones */}
-          </tr>
-          )}
-        </tbody>
-      </table>
-      <br/>
-      <div className={styles.flex} style={{whiteSpace: "pre", textAlign: "center"}}>
-        <button className={`${styles.button} ${styles.small_button}`} style={{marginRight: "10px"}} disabled={pageNum == 1} onClick={() => setPageNum(1)}>◀◀ </button>
-        <button className={`${styles.button} ${styles.small_button}`} style={{marginRight: "10px"}} disabled={pageNum == 1} onClick={decrementPage}>◀ </button>
-        Page {pageNum} of {Math.ceil(donationCenters.length / pageLen)}
-        <button className={`${styles.button} ${styles.small_button}`} style={{marginLeft: "10px"}} disabled={pageNum == Math.ceil(donationCenters.length / pageLen)} onClick={incrementPage}> ▶</button>
-        <button className={`${styles.button} ${styles.small_button}`} style={{marginLeft: "10px"}} disabled={pageNum == Math.ceil(donationCenters.length / pageLen)} onClick={() => setPageNum(Math.ceil(donationCenters.length / pageLen))}> ▶▶</button>
-      </div>
-    </div>
-  )
+    // Preserve consistent table height on the final page.
+    const emptyRows =
+        donationCenters.length === 0
+            ? 0
+            : pageLen - visibleCenters.length;
+
+    if (donationCenters.length === 0) {
+        return <p>No donation centers found.</p>;
+    }
+
+    return (
+        <div>
+            <div
+                style={{
+                    whiteSpace: "pre",
+                    textAlign: "center"
+                }}
+            >
+                <label>
+                    Per page:{" "}
+                    <input
+                        type="number"
+                        min={1}
+                        max={maxPageLen}
+                        step={1}
+                        value={pageLen}
+                        onChange={(event) =>
+                            changePageLen(
+                                event.target.valueAsNumber
+                            )
+                        }
+                        style={{
+                            marginBottom: "15px",
+                            width: "50px"
+                        }}
+                    />
+                </label>
+            </div>
+
+            <table style={{ fontSize: "20px" }}>
+                <thead>
+                    <tr>
+                        <th style={{ backgroundColor: "#333333" }}>
+                            Donation Center Name
+                        </th>
+                        <th style={{ backgroundColor: "#333333" }}>
+                            Total Items
+                        </th>
+                        <th style={{ backgroundColor: "#333333" }}>
+                            Total Value
+                        </th>
+                    </tr>
+                </thead>
+
+                <tbody style={{ whiteSpace: "pre" }}>
+                    {visibleCenters.map((dc, index) => (
+                        <tr key={startIndex + index}>
+                            <td>{dc.name}</td>
+                            <td>{dc.inventoryCount}</td>
+                            <td>
+                                ${dc.inventoryValue.toFixed(2)}
+                            </td>
+                        </tr>
+                    ))}
+
+                    {Array.from(
+                        { length: emptyRows },
+                        (_, index) => (
+                            <tr key={`empty-${index}`}>
+                                <td colSpan={3}>{" "}</td>
+                            </tr>
+                        )
+                    )}
+                </tbody>
+            </table>
+
+            <br />
+
+            <div
+                className={styles.flex}
+                style={{
+                    whiteSpace: "pre",
+                    textAlign: "center"
+                }}
+            >
+                <button
+                    className={`${styles.button} ${styles.small_button}`}
+                    style={{ marginRight: "10px" }}
+                    disabled={pageNum === 1}
+                    onClick={() => setPageNum(1)}
+                    aria-label="First page"
+                >
+                    {"\u25C0\u25C0"}
+                </button>
+
+                <button
+                    className={`${styles.button} ${styles.small_button}`}
+                    style={{ marginRight: "10px" }}
+                    disabled={pageNum === 1}
+                    onClick={() => setPageNum(pageNum - 1)}
+                    aria-label="Previous page"
+                >
+                    {"\u25C0"}
+                </button>
+
+                Page {pageNum} of {totalPages}
+
+                <button
+                    className={`${styles.button} ${styles.small_button}`}
+                    style={{ marginLeft: "10px" }}
+                    disabled={pageNum === totalPages}
+                    onClick={() => setPageNum(pageNum + 1)}
+                    aria-label="Next page"
+                >
+                    {"\u25B6"}
+                </button>
+
+                <button
+                    className={`${styles.button} ${styles.small_button}`}
+                    style={{ marginLeft: "10px" }}
+                    disabled={pageNum === totalPages}
+                    onClick={() => setPageNum(totalPages)}
+                    aria-label="Last page"
+                >
+                    {"\u25B6\u25B6"}
+                </button>
+            </div>
+        </div>
+    );
 }

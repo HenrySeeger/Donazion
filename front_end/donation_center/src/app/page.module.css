@@ -267,3 +267,62 @@ a.secondary {
     gap: 10px;
   }
 }
+
+/* Wishlist form */
+.wishlistForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+  width: 100%;
+}
+
+.wishlistForm label {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.wishlistForm select,
+.wishlistForm button {
+  padding: 10px 16px;
+  border: 1px solid var(--button-secondary-border);
+  border-radius: 6px;
+  background: var(--foreground);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.wishlistForm select {
+  width: 100%;
+}
+
+.wishlistForm button {
+  cursor: pointer;
+}
+
+.wishlistForm button:not(:disabled):hover {
+  background: var(--button-secondary-hover);
+}
+
+.wishlistForm button:disabled,
+.wishlistForm select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .wishlistForm {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .wishlistForm label,
+  .wishlistForm button {
+    width: 100%;
+  }
+}

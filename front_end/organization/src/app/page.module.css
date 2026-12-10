@@ -258,3 +258,146 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+
+/* ==================================================
+   Organization login page
+   ================================================== */
+
+.loginPage {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: calc(100vh - 42px);
+    background: var(--background);
+}
+
+.loginHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 18px 32px;
+    background: var(--nav-background);
+    color: #ffffff;
+}
+
+.brandName {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.8px;
+}
+
+.loginHeader > span:last-child {
+    color: #dce5ea;
+    font-size: 14px;
+}
+
+.loginContent {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 24px;
+    padding: 40px 20px;
+}
+
+.loginCard {
+    width: 100%;
+    max-width: 440px;
+    padding: 36px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+}
+
+.loginIcon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 20px;
+    border-radius: 50%;
+    background: var(--primary-light);
+    color: var(--primary);
+}
+
+.loginHeading {
+    margin-bottom: 28px;
+    text-align: center;
+}
+
+.loginHeading h1 {
+    font-size: 28px;
+    margin-bottom: 8px;
+}
+
+.loginHeading p {
+    color: var(--text-secondary);
+    font-size: 14px;
+}
+
+.loginForm {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.formField {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.formField input {
+    width: 100%;
+    margin: 0;
+}
+
+.loginForm button {
+    width: 100%;
+    min-height: 46px;
+}
+
+.loginCardFooter {
+    margin-top: 28px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    text-align: center;
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.loginTagline {
+    text-align: center;
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+@media (max-width: 600px) {
+    .loginHeader {
+        padding: 16px 20px;
+    }
+
+    .loginCard {
+        padding: 24px;
+    }
+
+    .loginHeading h1 {
+        font-size: 24px;
+    }
+
+    .loginContent {
+        padding: 28px 16px;
+    }
+}
+
+/* Ensure legacy buttons have readable text. */
+.button,
+.small_button {
+  color: #000000 !important;
+}

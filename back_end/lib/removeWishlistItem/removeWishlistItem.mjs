@@ -1,3 +1,4 @@
+
 import { createHmac } from "node:crypto"
 import { pool } from "./connection.mjs"
 import jwt from 'jsonwebtoken'
@@ -23,7 +24,10 @@ export const handler = async (event = {}) => {
   // forward heading (reused)
   const authorization =
     event.headers?.authorization ?? event.headers?.Authorization
-  const token = /^Bearer\s+(\S+)$/i.exec(authorization ?? "")?.[1]
+  const token =
+    typeof authorization === "string"
+        ? /^Bearer\s+(\S+)$/i.exec(authorization)?.[1]
+        : undefined;
   if (!token) return loginRequired
 
   // api gateway passes JSON request body as a string
@@ -63,7 +67,7 @@ export const handler = async (event = {}) => {
       }
 
     // login has center's username in the token's subject
-    if (typeof claims.sub !== "string" || !claims.sub)
+    if (typeof claims.sub !== "string" || !claims.sub.trim())
       return loginRequired
 
 
@@ -143,9 +147,10 @@ export const handler = async (event = {}) => {
         });
     }
 
-    // Perform validation, deletion , and reading updated list in one transaction.
-    await connection.beginTransaction();
+    // Mark the transaction as potentially active before starting it.
+    // If initialization fails, the catch block will attempt a rollback.
     transactionStarted = true;
+    await connection.beginTransaction();
 
     const response = await removeItem(
         connection,

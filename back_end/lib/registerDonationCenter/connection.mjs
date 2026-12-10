@@ -45,10 +45,17 @@ async function getPool() {
     return poolPromise;
 }
 
-// Preserves the existing pool.execute() interface.
+// Provides access to the shared database connection pool.
 export const pool = {
     execute: async (sql, values) => {
         const connectionPool = await getPool();
         return connectionPool.execute(sql, values);
+    },
+
+    // Allows registration to acquire and release a database
+    // advisory lock using the same connection.
+    getConnection: async () => {
+        const connectionPool = await getPool();
+        return connectionPool.getConnection();
     },
 };

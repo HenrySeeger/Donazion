@@ -193,7 +193,7 @@ const handleSessionExpired = useCallback(
             <h1> Signed in as {session.name} </h1>
 
             <DonationCenterDashboard
-                key={`dashboard-${session.token}`}
+                key="dashboard"
                 token={session.token}
                 onSessionExpired={handleSessionExpired}
             />
@@ -202,7 +202,7 @@ const handleSessionExpired = useCallback(
             onSessionExpired={handleSessionExpired}
         />
             <DonationCenterWishlist
-                key={`wishlist-${session.token}`}
+                key="wishlist"
                 token={session.token}
                 onSessionExpired={handleSessionExpired}
             />
@@ -661,30 +661,8 @@ function DonationCenterWishlist({
 
             <p role="status">{message}</p>
 
-            {/* {wishlist !== null && (
-                <table className={styles.inventoryTable}>
-                    <thead>
-                        <tr>
-                            <th scope="col">Catalog item ID</th>
-                            <th scope="col">Item</th>
-                            <th scope="col">Category</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-                        {wishlist.map(item => (
-                            <tr key={item.categoryItemID}>
-                                <td>{item.categoryItemID}</td>
-                                <td>{item.name ?? "Unavailable"}</td>
-                                <td>{item.category ?? "Unavailable"}</td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            )} */}
-
             {isWishlistLoading ? (
-                <p role="status">Loading wishlist</p>
+                <p role="status">Loading wishlist...</p>
             ) : wishlistError ? (
                 <p role="alert">{wishlistError}</p>
             ) : wishlist?.length === 0 ? (
@@ -703,8 +681,8 @@ function DonationCenterWishlist({
                         {wishlist.map(item => (
                             <tr key={item.categoryItemID}>
                                 <td>{item.categoryItemID}</td>
-                                <td>{item.name ?? "Unavailible"}</td>
-                                <td>{item.category ?? "Unavailible"}</td>
+                                <td>{item.name ?? "Unavailable"}</td>
+                                <td>{item.category ?? "Unavailable"}</td>
                                 <td>
                                     <button
                                         type="button"
@@ -712,7 +690,7 @@ function DonationCenterWishlist({
                                         aria-label={`Remove ${item.name ?? `item ${item.categoryItemID}`} from wishlist`}
                                         onClick={() => void handleRemove(item.categoryItemID)}>
                                         {removingID === item.categoryItemID
-                                            ? "Removing"
+                                            ? "Removing..."
                                             : "Remove"}
                                     </button>
                                 </td>

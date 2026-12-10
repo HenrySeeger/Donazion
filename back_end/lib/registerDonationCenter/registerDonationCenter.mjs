@@ -6,8 +6,8 @@ import bcrypt from 'bcryptjs'
 function isBlank(value) {
   return typeof value !== 'string' || value.trim() === ''
 }
-
-export const handler = async (event) => {
+// Accepts an injected database for automated testing.
+export async function registerDonationCenter(db, event) {
   const { name, streetAddress, latitude, longitude, username, password } = event ?? {}
 
   if (isBlank(name)) {
@@ -48,30 +48,128 @@ export const handler = async (event) => {
     throw new Error('Longitude must be a number between -90 and 90')
   }
 
-  const centerName = name.trim()
+    const centerName = name.trim()
+
+  let connection
+  let lockConfirmed = false
+  let lockAcquired = false
 
   try {
-    
-
+    // Hash the password before acquiring the database lock.
     const passwordHash = await bcrypt.hash(password, 10)
 
-    await pool.execute(
-      `INSERT INTO donation_centers
-      (name, address, latitude, longitude, username, password_hash)
-      VALUES (?, ?, ?, ?, ?, ?)`,
-      [centerName, streetAddress.trim(), latitude, longitude, username.trim(), passwordHash],
-    ) 
-  }
+    // Use one connection for the entire registration operation.
+    connection = await db.getConnection()
 
-    catch (error) {
-    console.error('Registration detail:', error?.code ?? error?.name, error?.message)
-    
+    // Prevent concurrent registrations from creating duplicate names.
+    const [lockRows] = await connection.execute(
+      "SELECT GET_LOCK('donazion_catalog_write', 5) AS acquired"
+    )
+
+    const lockResult = lockRows[0]?.acquired
+
+    if (![0, 1, "0", "1"].includes(lockResult)) {
+      throw new Error('Could not verify database lock')
+    }
+
+    lockConfirmed = true
+    lockAcquired = Number(lockResult) === 1
+
+    if (!lockAcquired) {
+      throw new Error('Registration is temporarily busy. Please try again.')
+    }
+
+    // Reject names belonging to either active or inactive accounts.
+    // Inventory and wishlist records identify centers by name.
+    const [existingCenters] = await connection.execute(
+      `SELECT name
+       FROM donation_centers
+       WHERE name = ?
+       LIMIT 1`,
+      [centerName]
+    )
+
+    if (existingCenters.length > 0) {
+      throw new Error('Donation center name already in use')
+    }
+
+    // Register the new donation center as an active account.
+    await connection.execute(
+      `INSERT INTO donation_centers
+       (name, address, latitude, longitude, username, password_hash, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, 1)`,
+      [
+        centerName,
+        streetAddress.trim(),
+        latitude,
+        longitude,
+        username.trim(),
+        passwordHash
+      ]
+    )
+
+    return {
+      message: 'Donation center registered successfully',
+      name: centerName
+    }
+
+  } catch (error) {
+
+    // Preserve meaningful registration errors.
     if (error?.code === 'ER_DUP_ENTRY') {
       throw new Error('Username already in use')
     }
+
+    if (
+      error?.message === 'Donation center name already in use' ||
+      error?.message === 'Registration is temporarily busy. Please try again.'
+    ) {
+      throw error
+    }
+
+    console.error(
+      'Registration failed:',
+      error?.code ?? error?.name
+    )
+
     throw new Error('Could not register the donation center')
+
+  } finally {
+
+    // Always clean up the connection and database lock.
+    if (connection) {
+      let safeToRelease = lockConfirmed
+
+      if (lockAcquired) {
+        try {
+          const [releaseRows] = await connection.execute(
+            "SELECT RELEASE_LOCK('donazion_catalog_write') AS released"
+          )
+
+          safeToRelease =
+            releaseRows[0]?.released === 1 ||
+            releaseRows[0]?.released === "1"
+
+        } catch {
+          safeToRelease = false
+        }
+      }
+
+      // Never return a potentially locked connection to the pool.
+      if (safeToRelease) {
+        try {
+          connection.release()
+        } catch {
+          connection.destroy()
+        }
+      } else {
+        connection.destroy()
+      }
+    }
   }
+}
 
-    return { message: 'Donation center registered successfully', name: centerName}
-
+// Production Lambda entry point.
+export const handler = async (event) => {
+  return registerDonationCenter(pool, event)
 }

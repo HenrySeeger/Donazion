@@ -6,7 +6,8 @@ import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 
 
-export const handler = async (event) => {
+// Accepts injected dependencies for automated testing.
+export async function loginDonationCenter(db, secretProvider, event) {
   const { username, password } = event ?? {}
 
   if (typeof username !== 'string' || username.trim() === '') {
@@ -26,10 +27,19 @@ export const handler = async (event) => {
   try {
     
     
-    const [rows] = await pool.execute(
-      `SELECT  name, username, password_hash, is_active
-      FROM donation_centers
-      WHERE username = ?`,
+    const [rows] = await db.execute(
+      `SELECT
+          dc.name,
+          dc.username,
+          dc.password_hash,
+          dc.is_active,
+          (
+              SELECT COUNT(*)
+              FROM donation_centers other
+              WHERE other.name = dc.name
+          ) AS center_name_count
+      FROM donation_centers dc
+      WHERE dc.username = ?`,
       [username.trim()],)
     center = rows[0]
 
@@ -45,7 +55,22 @@ export const handler = async (event) => {
     throw new Error('Donation center registration is inactive')
   }
 
-  const secret = createHmac("sha256", await getSecret("/donazion/prod/JWT_SECRET")).update("donazion:donation-center").digest("hex")
+  // Reject accounts whose center name cannot uniquely identify
+  // their inventory and wishlist records.
+  if (
+      typeof center.name !== 'string' ||
+      center.name.trim() === '' ||
+      Number(center.center_name_count) !== 1
+  ) {
+      throw new Error(
+          'Donation center name conflict. Please contact the administrator.'
+      )
+  }
+
+  const secret = createHmac(
+    "sha256",
+    await secretProvider("/donazion/prod/JWT_SECRET")
+).update("donazion:donation-center").digest("hex")
 
   if (!secret || Buffer.byteLength(secret, 'utf8') < 32) {
     throw new Error('Could not sign in')
@@ -55,6 +80,11 @@ export const handler = async (event) => {
 
   return { name: center.name, token }
 
+}
+
+// Production Lambda entry point.
+export const handler = async (event) => {
+  return loginDonationCenter(pool, getSecret, event)
 }
 
 

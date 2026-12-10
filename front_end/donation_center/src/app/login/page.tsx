@@ -26,11 +26,11 @@ import {
     DonationCenterApiError
 } from "../donationCenterApi";
 
-import { loadDashboard, type DashboardTotals } from "./dashboardApi";
-
-import { addWishlistItem,
-        listWishlistCatalog,
-        type WishlistItem, } from "./wishlistApi"
+import {
+    addWishlistItem,
+    listWishlistCatalog,
+    type WishlistItem
+} from "./wishlistApi";
 
 export default function LoginPage() {
 
@@ -193,7 +193,11 @@ const handleSessionExpired = useCallback(
             token={session.token}
             onSessionExpired={handleSessionExpired}
         />
-            <DonationCenterWishlist token={session.token}/>
+            <DonationCenterWishlist
+                key={session.token}
+                token={session.token}
+                onSessionExpired={handleSessionExpired}
+            />
             <button
               className={styles.removeButton}
               type="button"
@@ -373,106 +377,229 @@ useEffect(() => {
   );
 }
 
-type WishlistCatalog = Awaited<ReturnType<typeof listWishlistCatalog>>;
+// Reuse the catalog type returned by the API helper.
+type WishlistCatalog = Awaited<
+    ReturnType<typeof listWishlistCatalog>
+>;
 
-function DonationCenterWishlist({token}: {token:string}) {
-    //null catalog means first catalog request is still pending
-    const [catalog, setCatalog] = useState<WishlistCatalog | null>(null);
+function DonationCenterWishlist({
+    token,
+    onSessionExpired
+}: {
+    token: string;
+    onSessionExpired: (token: string) => void;
+}) {
+
+    const [catalog, setCatalog] =
+        useState<WishlistCatalog | null>(null);
+
     const [catalogError, setCatalogError] = useState("");
-    // dropdown provides sleected ID as a string
     const [selectedID, setSelectedID] = useState("");
-    // updated wishlist first becomes availible after a successful Add request
-    const [wishlist, setWishlist] = useState<WishlistItem[] | null>(null);
+
+    const [wishlist, setWishlist] =
+        useState<WishlistItem[] | null>(null);
+
     const [isAdding, setIsAdding] = useState(false);
     const [message, setMessage] = useState("");
 
-    // load the catalog when section opens and cancel on sign out
+    // Prevent simultaneous wishlist submissions.
+    const submissionInProgress = useRef(false);
+
+    // Ignore outdated responses after leaving the signed-in view.
+    const active = useRef(true);
+
     useEffect(() => {
+
+        active.current = true;
+
         const controller = new AbortController();
 
         async function loadCatalog() {
+
             try {
-                const items = await listWishlistCatalog(controller.signal);
-                if (!controller.signal.aborted) setCatalog(items);
-            } catch (error) {
+
+                const items = await listWishlistCatalog(
+                    controller.signal
+                );
+
                 if (!controller.signal.aborted) {
-                    setCatalogError(error instanceof Error ? error.message: "could not load catalog");
-                
+                    setCatalog(items);
+                }
+
+            } catch (error) {
+
+                if (!controller.signal.aborted) {
+                    setCatalogError(
+                        error instanceof Error
+                            ? error.message
+                            : "Could not load catalog."
+                    );
                 }
             }
         }
 
         void loadCatalog();
-        // cancel catalog request if the signed in view closes
-        return () => controller.abort();
-     }, []);
 
-        async function handleAdd(event: FormEvent<HTMLFormElement>) {
-            event.preventDefault(); // keep form and ignore repeat submissions
-            if (!selectedID || isAdding) return;
+        return () => {
+            active.current = false;
+            controller.abort();
+        };
 
-            setIsAdding(true);
-            setMessage("");
+    }, []);
 
-            try {
-                // convert dropdown value to numeric ID accepted by the API
-                // use server's updated wishlist to refresh list
-                setWishlist(await addWishlistItem(token, Number(selectedID)));
-                setSelectedID("");
-                setMessage("Item added to wishlist")
-            } catch (error) {
-                setMessage(error instanceof Error ? error.message: "Could not add item");
-            } finally {
-                // re enable form after success or failure
-                setIsAdding(false);                
-            }
+    async function handleAdd(
+        event: FormEvent<HTMLFormElement>
+    ) {
+
+        event.preventDefault();
+
+        if (
+            !selectedID ||
+            submissionInProgress.current
+        ) {
+            return;
         }
 
-        return (
-            <section aria-labelledby="wishlist-heading">
-                <h2 id="wishlist-heading">Wishlist</h2>
-                {catalogError ? (
-                    <p role="alert">{catalogError}</p>
-                ) : catalog === null ? (
-                    <p role="status">Loading Catalog</p>
-                ) : catalog.length === 0 ? (
-                    <p>No calaog items availible</p>
-                ) : (
-                    <form onSubmit={handleAdd}>
-                        <label>
-                            Catalog item
-                            <select
-                                value={selectedID}
-                                onChange={(event) => setSelectedID(event.target.value)}
-                                disabled={isAdding}
-                                required>
-                            
-                                <option value="">Select item</option>
-                                {catalog.map((item) => (
-                                    <option key={item.iid} value={item.iid}>
-                                        {item.itemName} ({item.categoryName}) </option>
-                                ))}
-                            </select>
-                        </label>
+        const itemID = Number(selectedID);
 
-                        <button type= "submit" disabled={!selectedID || isAdding}>
-                            {isAdding ? "Adding..." : "Add to Wishlist"}
-                        </button>
-                    </form>
-                )}
+        // Confirm that the selection belongs to the loaded catalog.
+        if (
+            !catalog?.some(item => item.iid === itemID)
+        ) {
+            setMessage("Select a valid catalog item.");
+            return;
+        }
 
-                <p role="status">{message}</p>
-                {wishlist !== null && (
-                    <ul>
-                        {wishlist.map((item) => (
-                            <li key={item.categoryItemID}>
-                                {item.name ?? "Unnamed item"}
-                                {item.category && `(${item.category})`}
-                            </li>
+        submissionInProgress.current = true;
+        setIsAdding(true);
+        setMessage("");
+
+        try {
+
+            const updatedWishlist = await addWishlistItem(
+                token,
+                itemID
+            );
+
+            if (!active.current) return;
+
+            setWishlist(updatedWishlist);
+            setSelectedID("");
+            setMessage("Item added to wishlist.");
+
+        } catch (error) {
+
+            if (!active.current) return;
+
+            // Return to login when authentication expires.
+            if (
+                error instanceof DonationCenterApiError &&
+                error.statusCode === 401
+            ) {
+                onSessionExpired(token);
+                return;
+            }
+
+            setMessage(
+                error instanceof Error
+                    ? error.message
+                    : "Could not add wishlist item."
+            );
+
+        } finally {
+
+            submissionInProgress.current = false;
+
+            if (active.current) {
+                setIsAdding(false);
+            }
+        }
+    }
+
+    return (
+        <section
+            className={styles.inventory}
+            aria-labelledby="wishlist-heading"
+        >
+            <h2 id="wishlist-heading">Wishlist</h2>
+
+            {catalogError ? (
+                <p role="alert">{catalogError}</p>
+            ) : catalog === null ? (
+                <p role="status">Loading catalog...</p>
+            ) : catalog.length === 0 ? (
+                <p>No catalog items available.</p>
+            ) : (
+                <form
+                    className={styles.wishlistForm}
+                    onSubmit={handleAdd}
+                >
+                    <label>
+                        Catalog item
+
+                        <select
+                            value={selectedID}
+                            onChange={(event) => {
+                                setSelectedID(event.target.value);
+                                setMessage("");
+                            }}
+                            disabled={isAdding}
+                            required
+                        >
+                            <option value="">
+                                Select item
+                            </option>
+
+                            {catalog.map(item => (
+                                <option
+                                    key={item.iid}
+                                    value={item.iid}
+                                    disabled={wishlist?.some(
+                                        entry =>
+                                            entry.categoryItemID === item.iid
+                                    )}
+                                >
+                                    {item.itemName} ({item.categoryName})
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+
+                    <button
+                        type="submit"
+                        disabled={!selectedID || isAdding}
+                    >
+                        {isAdding
+                            ? "Adding..."
+                            : "Add to Wishlist"}
+                    </button>
+                </form>
+            )}
+
+            <p role="status">{message}</p>
+
+            {wishlist !== null && (
+                <table className={styles.inventoryTable}>
+                    <thead>
+                        <tr>
+                            <th scope="col">Catalog item ID</th>
+                            <th scope="col">Item</th>
+                            <th scope="col">Category</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {wishlist.map(item => (
+                            <tr key={item.categoryItemID}>
+                                <td>{item.categoryItemID}</td>
+                                <td>{item.name ?? "Unavailable"}</td>
+                                <td>{item.category ?? "Unavailable"}</td>
+                            </tr>
                         ))}
-                    </ul>
-                )}
-            </section>
+                    </tbody>
+                </table>
+            )}
+        </section>
     );
 }
 

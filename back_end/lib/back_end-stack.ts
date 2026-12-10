@@ -37,15 +37,15 @@ export class BackEndStack extends cdk.Stack {
 
     const api_endpoint = new apigw.LambdaRestApi(this, `calculatorapi`, {
       handler: default_fn,
-      restApiName: `CalculatorAPI`, 
+      restApiName: `CalculatorAPI`,
       proxy: false,
-      defaultCorsPreflightOptions: { // Optional but helpful: Add CORS configuration 
+      defaultCorsPreflightOptions: { // Optional but helpful: Add CORS configuration
         allowOrigins: apigw.Cors.ALL_ORIGINS,
         allowMethods: apigw.Cors.ALL_METHODS,
         allowHeaders: apigw.Cors.DEFAULT_HEADERS,
       },
     })
-    
+
     const donazionResource = api_endpoint.root.addResource('donazion')
 
     // Organization
@@ -76,10 +76,10 @@ export class BackEndStack extends cdk.Stack {
     const completeBoxDonationResource = donazionResource.addResource('completeBoxDonation')
 
     // https://github.com/aws/aws-cdk/blob/main/packages/aws-cdk-lib/aws-apigateway/README.md
-    const integration_parameters = { 
+    const integration_parameters = {
        proxy: false,
        passthroughBehavior: apigw.PassthroughBehavior.WHEN_NO_MATCH,
-       
+
        integrationResponses: [
           {
             // Successful response from the Lambda function, no filter defined
@@ -114,7 +114,7 @@ export class BackEndStack extends cdk.Stack {
     {
       // Successful response from the integration
       statusCode: '200',
-      // Define what parameters 
+      // Define what parameters
       responseParameters: {
         'method.response.header.Content-Type': true,
         'method.response.header.Access-Control-Allow-Origin': true,
@@ -130,7 +130,7 @@ export class BackEndStack extends cdk.Stack {
         'method.response.header.Access-Control-Allow-Origin': true,
         'method.response.header.Access-Control-Allow-Credentials': true
       },
- 
+
     }
   ]
     }
@@ -616,7 +616,7 @@ export class BackEndStack extends cdk.Stack {
           DB_CA_PATH: '/var/task/certs/global-bundle.pem',
       },
     })
-  
+
     addWishlistItem_fn.addToRolePolicy(new iam.PolicyStatement({
       actions: ['ssm:GetParameter'],
       resources: [

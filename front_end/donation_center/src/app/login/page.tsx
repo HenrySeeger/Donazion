@@ -184,6 +184,11 @@ const handleSessionExpired = useCallback(
         {session ? (
           <>
             <h1> Signed in as {session.name} </h1>
+
+            <DonationCenterDashboard
+            token={session.token}
+            onSessionExpired={handleSessionExpired}
+        />
             <DonationCenterInventory
             token={session.token}
             onSessionExpired={handleSessionExpired}
@@ -261,7 +266,6 @@ useEffect(() => {
     async function loadInventory() {
 
         try {
-
             const data = await listInventory(
                 token,
                 page,
@@ -280,10 +284,8 @@ useEffect(() => {
             });
 
         } catch (error) {
-
             if (controller.signal.aborted) {
-                return;
-            }
+                return; }
 
             // Returns to login if the backend rejects authentication.
             if (
@@ -292,7 +294,6 @@ useEffect(() => {
             ) {
 
                 onSessionExpired(token);
-
                 return;
             }
 
@@ -600,4 +601,73 @@ function DonationCenterWishlist({
             )}
         </section>
     );
+}
+
+// completed request gives either the dashboard total or an error
+type DashboardResult = DashboardTotals | { error: string };
+
+function DonationCenterDashboard({
+    token,
+    onSessionExpired,
+}: {
+    token: string;
+    onSessionExpired: (expiredToken: string) => void;
+}) {
+    //results start empty
+    const  [result, setResult] = useState<DashboardResult | null>(null);
+
+    // load totals when dashboard appears or token changes
+    useEffect(() => {
+    const controller = new AbortController();
+
+    async function fetchTotals() {
+        try {
+            const totals = await loadDashboard(token, controller.signal);
+
+            // only update page if request is active
+            if (!controller.signal.aborted) {
+                setResult(totals);
+            }
+        } catch (error) {
+            // closing the dashboard cancels request without an erorr
+            if (controller.signal.aborted) return;
+
+            // dashboard api sneds a 400 error when the request needs an active login
+            if (error instanceof DonationCenterApiError && error.statusCode === 400) {
+                onSessionExpired(token);
+                return;
+            }
+
+            setResult({
+                error: error instanceof Error ? error.message: "Could not load dashboard"
+            });
+        }
+    }
+
+    void fetchTotals();
+
+    return () => controller.abort();
+}, [token, onSessionExpired]);
+
+
+//dt is total items
+//dd is corresponding value
+//display loading messages, erorr, or totals
+return (
+    <section aria-label="Donation center dashboard">
+        <h2>Dashboard</h2>
+        {result === null ? (
+            <p role="status">Loading dashboard </p>
+        ) : "error" in result ? (
+            <p role="status">{result.error} </p>
+        ) : (
+            <dl>
+                <dt>Total items </dt>
+                <dd>{result.inventoryCount.toLocaleString()}</dd>
+                <dt>Total inventory value</dt>
+                <dd>{result.inventoryValue.toFixed(2)}</dd>
+            </dl>
+        )}
+        </section>
+);
 }

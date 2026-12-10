@@ -582,17 +582,37 @@ export class BackEndStack extends cdk.Stack {
     })
     wishlistResource.addMethod('GET', new apigw.LambdaIntegration(wishlist_fn, integration_parameters), response_parameters)
 
+    // modified addWishlistItem
+
     const addWishlistItem_fn = new lambdaNodejs.NodejsFunction(this, 'addWishlistItemFunction', {
       runtime: lambda.Runtime.NODEJS_22_X,
       handler: 'addWishlistItem.handler',
-      code: lambda.Code.fromAsset(path.join(__dirname, '..', 'lambda-assets', 'preserved', 'addWishlistItemFunctionF2F5AECE.zip')),
+      code: lambda.Code.fromAsset(path.join(__dirname, '..', 'lambda-assets', 'addWishlistItem')),
       vpc: vpc,
-
       securityGroups: [securityGroup],
         timeout: Duration.seconds(15),
         memorySize: 128,
+        environment: {
+          DB_HOST: process.env.DB_HOST!,
+          DB_PORT: process.env.DB_PORT!,
+          DB_USER: process.env.DB_USER!,
+          DB_NAME: process.env.DB_NAME!,
+          DB_CA_PATH: '/var/task/certs/global-bundle.pem',
+      },
     })
-    addWishlistItemResource.addMethod('POST', new apigw.LambdaIntegration(addWishlistItem_fn, integration_parameters), response_parameters)
+  
+    addWishlistItem_fn.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['ssm:GetParameter'],
+      resources: [
+        `arn:aws:ssm:${this.region}:${this.account}:parameter/donazion/prod/DB_PASSWORD`,
+        `arn:aws:ssm:${this.region}:${this.account}:parameter/donazion/prod/JWT_SECRET`,
+      ],
+    }))
+
+    addWishlistItemResource.addMethod('POST', new apigw.LambdaIntegration(addWishlistItem_fn, {proxy: true}) //, response_parameters
+    )
+
+
 
     const removeWishlistItem_fn = new lambdaNodejs.NodejsFunction(this, 'removeWishlistItemFunction', {
       runtime: lambda.Runtime.NODEJS_22_X,

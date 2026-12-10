@@ -21,7 +21,8 @@ const functions = [
     'saveCatalogChanges',
     'listCategoryItems',
     'completeBoxDonation',
-    'searchDonationCentersByWishlist'
+    'searchDonationCentersByWishlist',
+    'addWishlistItem'
 ];
 
 async function main() {

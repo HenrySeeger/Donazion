@@ -32,6 +32,11 @@ import {
     type WishlistItem
 } from "./wishlistApi";
 
+import {
+    loadDashboard,
+    type DashboardTotals
+} from "./dashboardApi";
+
 export default function LoginPage() {
 
   // controls feedback
@@ -186,15 +191,16 @@ const handleSessionExpired = useCallback(
             <h1> Signed in as {session.name} </h1>
 
             <DonationCenterDashboard
-            token={session.token}
-            onSessionExpired={handleSessionExpired}
-        />
+                key={`dashboard-${session.token}`}
+                token={session.token}
+                onSessionExpired={handleSessionExpired}
+            />
             <DonationCenterInventory
             token={session.token}
             onSessionExpired={handleSessionExpired}
         />
             <DonationCenterWishlist
-                key={session.token}
+                key={`wishlist-${session.token}`}
                 token={session.token}
                 onSessionExpired={handleSessionExpired}
             />
@@ -603,71 +609,114 @@ function DonationCenterWishlist({
     );
 }
 
-// completed request gives either the dashboard total or an error
-type DashboardResult = DashboardTotals | { error: string };
+// Represents loaded dashboard totals or an error.
+type DashboardResult =
+    | DashboardTotals
+    | { error: string };
 
 function DonationCenterDashboard({
     token,
-    onSessionExpired,
+    onSessionExpired
 }: {
     token: string;
     onSessionExpired: (expiredToken: string) => void;
 }) {
-    //results start empty
-    const  [result, setResult] = useState<DashboardResult | null>(null);
 
-    // load totals when dashboard appears or token changes
+    // A null result indicates that the dashboard is loading.
+    const [result, setResult] =
+        useState<DashboardResult | null>(null);
+
     useEffect(() => {
-    const controller = new AbortController();
 
-    async function fetchTotals() {
-        try {
-            const totals = await loadDashboard(token, controller.signal);
+        const controller = new AbortController();
 
-            // only update page if request is active
-            if (!controller.signal.aborted) {
+        async function fetchTotals() {
+
+            try {
+                const totals = await loadDashboard(
+                    token,
+                    controller.signal
+                );
+
+                // Ignores cancelled or outdated requests.
+                if (controller.signal.aborted) {
+                    return;
+                }
+
                 setResult(totals);
-            }
-        } catch (error) {
-            // closing the dashboard cancels request without an erorr
-            if (controller.signal.aborted) return;
 
-            // dashboard api sneds a 400 error when the request needs an active login
-            if (error instanceof DonationCenterApiError && error.statusCode === 400) {
-                onSessionExpired(token);
-                return;
-            }
+            } catch (error) {
 
-            setResult({
-                error: error instanceof Error ? error.message: "Could not load dashboard"
-            });
+                if (controller.signal.aborted) {
+                    return;
+                }
+
+                // Returns to login when authentication fails.
+                if (
+                    error instanceof DonationCenterApiError &&
+                    error.statusCode === 401
+                ) {
+                    onSessionExpired(token);
+                    return;
+                }
+
+                setResult({
+                    error: error instanceof Error
+                        ? error.message
+                        : "Could not load dashboard."
+                });
+            }
         }
-    }
 
-    void fetchTotals();
+        void fetchTotals();
 
-    return () => controller.abort();
-}, [token, onSessionExpired]);
+        return () => controller.abort();
 
+    }, [token, onSessionExpired]);
 
-//dt is total items
-//dd is corresponding value
-//display loading messages, erorr, or totals
-return (
-    <section aria-label="Donation center dashboard">
-        <h2>Dashboard</h2>
-        {result === null ? (
-            <p role="status">Loading dashboard </p>
-        ) : "error" in result ? (
-            <p role="status">{result.error} </p>
-        ) : (
-            <dl>
-                <dt>Total items </dt>
-                <dd>{result.inventoryCount.toLocaleString()}</dd>
-                <dt>Total inventory value</dt>
-                <dd>{result.inventoryValue.toFixed(2)}</dd>
-            </dl>
-        )}
+    return (
+        <section
+            className={styles.inventory}
+            aria-label="Donation center dashboard"
+        >
+            <h2>Dashboard</h2>
+
+            {result === null ? (
+                <p role="status">
+                    Loading dashboard...
+                </p>
+            ) : "error" in result ? (
+                <p role="status">
+                    {result.error}
+                </p>
+            ) : (
+                <table className={styles.inventoryTable}>
+                    <thead>
+                        <tr>
+                            <th scope="col">Total Items</th>
+                            <th scope="col">Total Inventory Value</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        <tr>
+                            <td>
+                                {result.inventoryCount.toLocaleString("en-US")}
+                            </td>
+
+                            <td>
+                                {result.inventoryValue.toLocaleString(
+                                    "en-US",
+                                    {
+                                        style: "currency",
+                                        currency: "USD"
+                                    }
+                                )}
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            )}
         </section>
-);
+    );
 }

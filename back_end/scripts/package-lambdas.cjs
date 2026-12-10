@@ -25,6 +25,7 @@ const functions = [
     'addWishlistItem',
     'removeWishlistItem',
     'wishlist'
+    'dcShowDashboard'
 ];
 
 async function main() {

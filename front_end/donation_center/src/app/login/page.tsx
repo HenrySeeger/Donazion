@@ -34,6 +34,11 @@ import {
     type WishlistItem
 } from "./wishlistApi";
 
+import {
+    loadDashboard,
+    type DashboardTotals
+} from "./dashboardApi";
+
 export default function LoginPage() {
 
   // controls feedback
@@ -186,12 +191,18 @@ const handleSessionExpired = useCallback(
         {session ? (
           <>
             <h1> Signed in as {session.name} </h1>
+
+            <DonationCenterDashboard
+                key={`dashboard-${session.token}`}
+                token={session.token}
+                onSessionExpired={handleSessionExpired}
+            />
             <DonationCenterInventory
             token={session.token}
             onSessionExpired={handleSessionExpired}
         />
             <DonationCenterWishlist
-                key={session.token}
+                key={`wishlist-${session.token}`}
                 token={session.token}
                 onSessionExpired={handleSessionExpired}
             />
@@ -263,7 +274,6 @@ useEffect(() => {
     async function loadInventory() {
 
         try {
-
             const data = await listInventory(
                 token,
                 page,
@@ -282,10 +292,8 @@ useEffect(() => {
             });
 
         } catch (error) {
-
             if (controller.signal.aborted) {
-                return;
-            }
+                return; }
 
             // Returns to login if the backend rejects authentication.
             if (
@@ -294,7 +302,6 @@ useEffect(() => {
             ) {
 
                 onSessionExpired(token);
-
                 return;
             }
 
@@ -713,6 +720,118 @@ function DonationCenterWishlist({
                         ))}
                     </tbody>
                     </table>
+            )}
+        </section>
+    );
+}
+
+// Represents loaded dashboard totals or an error.
+type DashboardResult =
+    | DashboardTotals
+    | { error: string };
+
+function DonationCenterDashboard({
+    token,
+    onSessionExpired
+}: {
+    token: string;
+    onSessionExpired: (expiredToken: string) => void;
+}) {
+
+    // A null result indicates that the dashboard is loading.
+    const [result, setResult] =
+        useState<DashboardResult | null>(null);
+
+    useEffect(() => {
+
+        const controller = new AbortController();
+
+        async function fetchTotals() {
+
+            try {
+                const totals = await loadDashboard(
+                    token,
+                    controller.signal
+                );
+
+                // Ignores cancelled or outdated requests.
+                if (controller.signal.aborted) {
+                    return;
+                }
+
+                setResult(totals);
+
+            } catch (error) {
+
+                if (controller.signal.aborted) {
+                    return;
+                }
+
+                // Returns to login when authentication fails.
+                if (
+                    error instanceof DonationCenterApiError &&
+                    error.statusCode === 401
+                ) {
+                    onSessionExpired(token);
+                    return;
+                }
+
+                setResult({
+                    error: error instanceof Error
+                        ? error.message
+                        : "Could not load dashboard."
+                });
+            }
+        }
+
+        void fetchTotals();
+
+        return () => controller.abort();
+
+    }, [token, onSessionExpired]);
+
+    return (
+        <section
+            className={styles.inventory}
+            aria-label="Donation center dashboard"
+        >
+            <h2>Dashboard</h2>
+
+            {result === null ? (
+                <p role="status">
+                    Loading dashboard...
+                </p>
+            ) : "error" in result ? (
+                <p role="status">
+                    {result.error}
+                </p>
+            ) : (
+                <table className={styles.inventoryTable}>
+                    <thead>
+                        <tr>
+                            <th scope="col">Total Items</th>
+                            <th scope="col">Total Inventory Value</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        <tr>
+                            <td>
+                                {result.inventoryCount.toLocaleString("en-US")}
+                            </td>
+
+                            <td>
+                                {result.inventoryValue.toLocaleString(
+                                    "en-US",
+                                    {
+                                        style: "currency",
+                                        currency: "USD"
+                                    }
+                                )}
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             )}
         </section>
     );

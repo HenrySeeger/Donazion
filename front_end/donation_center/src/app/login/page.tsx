@@ -29,6 +29,8 @@ import {
 import {
     addWishlistItem,
     listWishlistCatalog,
+    loadWishlist,
+    removeWishlistItem,
     type WishlistItem
 } from "./wishlistApi";
 
@@ -414,12 +416,15 @@ function DonationCenterWishlist({
     // Ignore outdated responses after leaving the signed-in view.
     const active = useRef(true);
 
+    const [wishlistError, setWishlistError] = useState("")
+    const [removingID, setRemovingID] = useState<number | null>(null);
+
+    const isWishlistLoading = wishlist === null && wishlistError === "";
+    const isUpdatingWishlist = isAdding || removingID !== null;
+
     useEffect(() => {
-
         active.current = true;
-
         const controller = new AbortController();
-
         async function loadCatalog() {
 
             try {
@@ -453,6 +458,40 @@ function DonationCenterWishlist({
 
     }, []);
 
+    // LOAD SAVED WISHLIST
+
+    useEffect(() => {
+        const controller = new AbortController();
+
+        async function loadSavedWishlist() {
+            try {
+                const items = await loadWishlist(token, controller.signal);
+                if (!controller.signal.aborted) {
+                    setWishlist(items);
+                }
+            } catch (error) {
+
+                if (controller.signal.aborted) return;
+
+                if ( error instanceof DonationCenterApiError && error.statusCode === 401)
+                {
+                    onSessionExpired(token);
+                    return;
+                }
+
+                setWishlistError(
+                    error instanceof Error ? error.message: "could not load wishlist");
+
+                }
+            }
+
+            void loadSavedWishlist();
+            return () => controller.abort();
+        }, [token, onSessionExpired]);
+
+
+    // HANDLE ADD
+
     async function handleAdd(
         event: FormEvent<HTMLFormElement>
     ) {
@@ -461,6 +500,7 @@ function DonationCenterWishlist({
 
         if (
             !selectedID ||
+            isWishlistLoading ||
             submissionInProgress.current
         ) {
             return;
@@ -490,6 +530,7 @@ function DonationCenterWishlist({
             if (!active.current) return;
 
             setWishlist(updatedWishlist);
+            setWishlistError("");
             setSelectedID("");
             setMessage("Item added to wishlist.");
 
@@ -522,6 +563,42 @@ function DonationCenterWishlist({
         }
     }
 
+    async function handleRemove(categoryItemID: number) {
+        // same guard as add so only one wishlist updates at a time
+        if (submissionInProgress.current) return;
+
+        submissionInProgress.current = true;
+        setRemovingID(categoryItemID);
+        setMessage("");
+
+        try {
+            const updatedWishlist = await removeWishlistItem(token, categoryItemID);
+
+            if (!active.current) return;
+
+            // display the updated list when API confirms the removal
+            setWishlist(updatedWishlist);
+            setMessage("Item removed from wishlist.");
+        } catch (error) {
+            if (!active.current) return;
+
+            if (error instanceof DonationCenterApiError && error.statusCode === 401) {
+                onSessionExpired(token);
+                return;
+            }
+
+            setMessage(
+                error instanceof Error ? error.message: "Could not remove wishlist item.");
+
+        } finally {
+            submissionInProgress.current = false;
+
+            if (active.current) {
+                setRemovingID(null);
+            }
+        }
+    }
+
     return (
         <section
             className={styles.inventory}
@@ -549,7 +626,7 @@ function DonationCenterWishlist({
                                 setSelectedID(event.target.value);
                                 setMessage("");
                             }}
-                            disabled={isAdding}
+                            disabled={isWishlistLoading || isUpdatingWishlist}
                             required
                         >
                             <option value="">
@@ -573,7 +650,7 @@ function DonationCenterWishlist({
 
                     <button
                         type="submit"
-                        disabled={!selectedID || isAdding}
+                        disabled={!selectedID || isWishlistLoading || isUpdatingWishlist}
                     >
                         {isAdding
                             ? "Adding..."
@@ -584,7 +661,7 @@ function DonationCenterWishlist({
 
             <p role="status">{message}</p>
 
-            {wishlist !== null && (
+            {/* {wishlist !== null && (
                 <table className={styles.inventoryTable}>
                     <thead>
                         <tr>
@@ -604,6 +681,45 @@ function DonationCenterWishlist({
                         ))}
                     </tbody>
                 </table>
+            )} */}
+
+            {isWishlistLoading ? (
+                <p role="status">Loading wishlist</p>
+            ) : wishlistError ? (
+                <p role="alert">{wishlistError}</p>
+            ) : wishlist?.length === 0 ? (
+                <p>No items in your wishlist</p>
+            ) : wishlist && (
+                <table className={styles.inventoryTable}>
+                    <thead>
+                        <tr>
+                            <th scope="col">Catalog item ID</th>
+                            <th scope="col">Items</th>
+                            <th scope="col">Category</th>
+                            <th scope="col">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {wishlist.map(item => (
+                            <tr key={item.categoryItemID}>
+                                <td>{item.categoryItemID}</td>
+                                <td>{item.name ?? "Unavailible"}</td>
+                                <td>{item.category ?? "Unavailible"}</td>
+                                <td>
+                                    <button
+                                        type="button"
+                                        disabled={isUpdatingWishlist}
+                                        aria-label={`Remove ${item.name ?? `item ${item.categoryItemID}`} from wishlist`}
+                                        onClick={() => void handleRemove(item.categoryItemID)}>
+                                        {removingID === item.categoryItemID
+                                            ? "Removing"
+                                            : "Remove"}
+                                    </button>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                    </table>
             )}
         </section>
     );

@@ -23,6 +23,8 @@ const functions = [
     'completeBoxDonation',
     'searchDonationCentersByWishlist',
     'addWishlistItem',
+    'removeWishlistItem',
+    'wishlist'
     'dcShowDashboard'
 ];
 

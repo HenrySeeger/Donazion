@@ -23,7 +23,10 @@ export const handler = async (event= {}) => {
     //reused token code
   const authorization =
     event.headers?.authorization ?? event.headers?.Authorization
-  const token = /^Bearer\s+(\S+)$/i.exec(authorization ?? "")?.[1]
+  const token =
+    typeof authorization === "string"
+        ? /^Bearer\s+(\S+)$/i.exec(authorization)?.[1]
+        : undefined;
 
   if (!token) return loginRequired
 
@@ -42,7 +45,9 @@ export const handler = async (event= {}) => {
       return loginRequired
     }
 
-    if (typeof claims.sub !== "string" || !claims.sub) return loginRequired
+   if (typeof claims.sub !== "string" || !claims.sub.trim()) {
+    return loginRequired;
+}
 
     // find active center using username
     // wishlist entries use the center name, exlude shared names

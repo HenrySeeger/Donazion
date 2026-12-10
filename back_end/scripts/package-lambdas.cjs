@@ -24,7 +24,7 @@ const functions = [
     'searchDonationCentersByWishlist',
     'addWishlistItem',
     'removeWishlistItem',
-    'wishlist'
+    'wishlist',
     'dcShowDashboard'
 ];
 

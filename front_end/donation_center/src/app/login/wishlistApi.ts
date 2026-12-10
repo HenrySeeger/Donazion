@@ -1,3 +1,4 @@
+
 import {
     donationCenterRequest,
     DonationCenterApiError,
@@ -35,114 +36,21 @@ function isValidName(value: unknown): value is string {
     );
 }
 
-// Add a selected item to the donation center's wishlist.
-export async function addWishlistItem(
-    token: string,
-    categoryItemID: number
-): Promise<WishlistItem[]> {
-
-const { wishlist, ids } = await requestWishlistChange(
-    "addWishlistItem",
-    token,
-    categoryItemID);
-
-    if (!ids.has(categoryItemID)) {
-        throw new Error(
-            "Unable to confirm item was added - verify wishlist and retry"
-        );
-    }
-
-    return wishlist;
-}
-
-//     const result = await donationCenterRequest(
-//         "addWishlistItem",
-//         {
-//             method: "POST",
-//             token,
-//             body: { categoryItemID }
-//         }
-//     );
-
-//     // Validate the returned wishlist before displaying it.
-//     if (
-//         !isRecord(result) ||
-//         !Array.isArray(result.wishlist) ||
-//         !result.wishlist.every(
-//             (item): item is WishlistItem =>
-//                 isRecord(item) &&
-//                 isItemID(item.categoryItemID) &&
-//                 (
-//                     isValidName(item.name) ||
-//                     item.name === null
-//                 ) &&
-//                 (
-//                     isValidName(item.category) ||
-//                     item.category === null
-//                 )
-//         )
-//     ) {
-//         throw new Error(
-//             "Wishlist API returned an unexpected response."
-//         );
-//     }
-
-//     const wishlist: WishlistItem[] = result.wishlist;
-
-//     // Reject duplicate wishlist IDs.
-//     const ids = new Set(
-//         wishlist.map(item => item.categoryItemID)
-//     );
-
-//     if (ids.size !== wishlist.length) {
-//         throw new Error(
-//             "Wishlist API returned duplicate item IDs."
-//         );
-//     }
-
-//     // Confirm that the requested item appears in the response.
-//     if (!ids.has(categoryItemID)) {
-//         throw new Error(
-//             "Unable to confirm the item was added. Verify your wishlist before retrying."
-//         );
-//     }
-
-//     return wishlist;
-// }
-
-// attempt to combine the two so they ask for the same request body and return
-// updated wishlist
-
-async function requestWishlistChange(
-    endpoint: "addWishlistItem" | "removeWishlistItem",
-    token: string,
-    categoryItemID: number
-): Promise<{ wishlist: WishlistItem[]; ids: Set<number>}> {
-    //reject missing tokens/invalid ids
+// Reject missing or malformed authentication tokens.
+function validateToken(token: string): void {
     if (!token || /\s/.test(token)) {
         throw new DonationCenterApiError(
-            "Login with active donation center account", 401);
+            "Login with active donation center account",
+            401
+        );
     }
-
-    if (!isItemID(categoryItemID)) {
-        throw new Error("Select a catalog item first.");
-    }
-
-    const result = await donationCenterRequest(endpoint, {
-        method: "POST",
-        token,
-        body: { categoryItemID }
-
-    });
-
-    return readWishlistResponse(result);
 }
 
+// Validate wishlist responses before displaying them.
 function readWishlistResponse(
     result: unknown
 ): { wishlist: WishlistItem[]; ids: Set<number> } {
 
-    // validate wishlist before display
     if (
         !isRecord(result) ||
         !Array.isArray(result.wishlist) ||
@@ -150,58 +58,126 @@ function readWishlistResponse(
             (item): item is WishlistItem =>
                 isRecord(item) &&
                 isItemID(item.categoryItemID) &&
-                (isValidName(item.name) || item.name === null) &&
-                (isValidName(item.category) || item.category === null)
+                (
+                    isValidName(item.name) ||
+                    item.name === null
+                ) &&
+                (
+                    isValidName(item.category) ||
+                    item.category === null
+                )
         )
     ) {
-        // error for other cases
-        throw new Error("Wishlist API returned an unexpected response");
+        throw new Error(
+            "Wishlist API returned an unexpected response."
+        );
     }
 
     const wishlist: WishlistItem[] = result.wishlist;
-    const ids = new Set(wishlist.map(item => item.categoryItemID));
 
-    // each catalog item should appear at most once in the wishlist
+    const ids = new Set(
+        wishlist.map(item => item.categoryItemID)
+    );
+
+    // Each catalog item should appear at most once.
     if (ids.size !== wishlist.length) {
-        throw new Error( "Wishlist API returned duplicate item IDs");
+        throw new Error(
+            "Wishlist API returned duplicate item IDs."
+        );
     }
 
     return { wishlist, ids };
-
 }
 
-//remove logic
+// Shared request logic for adding and removing items.
+async function requestWishlistChange(
+    endpoint: "addWishlistItem" | "removeWishlistItem",
+    token: string,
+    categoryItemID: number
+): Promise<{ wishlist: WishlistItem[]; ids: Set<number> }> {
 
+    validateToken(token);
+
+    if (!isItemID(categoryItemID)) {
+        throw new Error("Select a catalog item first.");
+    }
+
+    const result = await donationCenterRequest(
+        endpoint,
+        {
+            method: "POST",
+            token,
+            body: { categoryItemID }
+        }
+    );
+
+    return readWishlistResponse(result);
+}
+
+// Add a selected item to the donation center's wishlist.
+export async function addWishlistItem(
+    token: string,
+    categoryItemID: number
+): Promise<WishlistItem[]> {
+
+    const { wishlist, ids } = await requestWishlistChange(
+        "addWishlistItem",
+        token,
+        categoryItemID
+    );
+
+    // Confirm the requested item was added.
+    if (!ids.has(categoryItemID)) {
+        throw new Error(
+            "Unable to confirm the item was added. Verify your wishlist before retrying."
+        );
+    }
+
+    return wishlist;
+}
+
+// Remove a selected item from the donation center's wishlist.
 export async function removeWishlistItem(
     token: string,
     categoryItemID: number
 ): Promise<WishlistItem[]> {
+
     const { wishlist, ids } = await requestWishlistChange(
         "removeWishlistItem",
         token,
         categoryItemID
     );
 
+    // Confirm the requested item was removed.
     if (ids.has(categoryItemID)) {
-        throw new Error("Unable to confirm item removal - Verify wishlist and retry");
+        throw new Error(
+            "Unable to confirm the item was removed. Verify your wishlist before retrying."
+        );
     }
 
     return wishlist;
 }
 
-// load center's saved wishlist when signed in page opens
+// Load the donation center's saved wishlist.
 export async function loadWishlist(
     token: string,
     signal?: AbortSignal
 ): Promise<WishlistItem[]> {
-    const result = await donationCenterRequest("wishlist", {
-        method: "GET",
-        token,
-        signal
-    });
+
+    validateToken(token);
+
+    const result = await donationCenterRequest(
+        "wishlist",
+        {
+            method: "GET",
+            token,
+            signal
+        }
+    );
 
     return readWishlistResponse(result).wishlist;
 }
+
 // Load available catalog items.
 export async function listWishlistCatalog(
     signal?: AbortSignal

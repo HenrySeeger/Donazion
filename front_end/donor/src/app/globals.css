@@ -1,49 +1,318 @@
+
+/* ==================================================
+   Donazion — Shared design system
+   ================================================== */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+    color-scheme: light;
+
+    /* Brand colors */
+    --primary: #176b47;
+    --primary-hover: #125538;
+    --primary-light: #e4f3eb;
+    --nav-background: #142d3b;
+
+    /* Application surfaces */
+    --background: #f4f7fa;
+    --foreground: #1e293b;
+    --surface: #ffffff;
+    --surface-secondary: #f8fafc;
+    --border: #cbd5e1;
+
+    /* Text colors */
+    --text-primary: #142d3b;
+    --text-secondary: #64748b;
+
+    /* Feedback colors */
+    --danger: #b91c1c;
+    --danger-light: #fef2f2;
+    --success: #176b47;
+    --success-light: #e4f3eb;
+
+    /* Existing navigation compatibility */
+    --nav-selected: #e4f3eb;
+    --nav-deselected: #ffffff;
+
+    /* Layout */
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 16px;
+    --shadow-sm: 0 2px 8px rgba(20, 45, 59, 0.06);
+    --shadow-md: 0 8px 24px rgba(20, 45, 59, 0.08);
+
+    /* Font compatibility */
+    --font-geist-sans: Arial, Helvetica, sans-serif;
+    --font-geist-mono: Consolas, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* ==================================================
+   Base document styles
+   ================================================== */
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
 }
 
 html {
-  height: 100%;
-}
-
-html,
-body {
-  max-width: 100vw;
-  overflow-x: hidden;
+    min-height: 100%;
 }
 
 body {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
 }
 
-* {
-  box-sizing: border-box;
-  padding: 0;
-  margin: 0;
+h1,
+h2,
+h3 {
+    color: var(--text-primary);
+    line-height: 1.3;
+}
+
+h1 {
+    font-size: clamp(26px, 4vw, 34px);
+    font-weight: 700;
+    letter-spacing: -0.6px;
+}
+
+h2 {
+    font-size: 22px;
+    font-weight: 600;
+}
+
+h3 {
+    font-size: 18px;
+    font-weight: 600;
+}
+
+p {
+    overflow-wrap: break-word;
 }
 
 a {
-  color: inherit;
-  text-decoration: none;
+    color: var(--primary);
+    text-decoration: none;
 }
 
-@media (prefers-color-scheme: dark) {
-  html {
-    color-scheme: dark;
-  }
+a:hover {
+    text-decoration: underline;
+}
+
+/* ==================================================
+   Form controls
+   ================================================== */
+
+label {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+input,
+select,
+textarea,
+button {
+    font: inherit;
+}
+
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+    min-height: 42px;
+    max-width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--foreground);
+    font-size: 16px;
+}
+
+input::placeholder,
+textarea::placeholder {
+    color: var(--text-secondary);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+    accent-color: var(--primary);
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+button:focus-visible,
+a:focus-visible {
+    outline: 3px solid #65a98a;
+    outline-offset: 3px;
+}
+
+textarea {
+    resize: vertical;
+}
+
+/* ==================================================
+   Buttons
+   ================================================== */
+
+button {
+    min-height: 42px;
+    padding: 10px 18px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: var(--primary);
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease,
+                border-color 0.15s ease;
+}
+
+button:not(:disabled):hover {
+    background: var(--primary-hover);
+}
+
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.button-secondary {
+    background: var(--surface);
+    border-color: var(--border);
+    color: var(--text-primary);
+}
+
+.button-secondary:not(:disabled):hover {
+    background: var(--surface-secondary);
+}
+
+.button-danger {
+    background: var(--danger-light);
+    border-color: var(--danger);
+    color: var(--danger);
+}
+
+.button-danger:not(:disabled):hover {
+    background: var(--danger);
+    color: #ffffff;
+}
+
+/* ==================================================
+   Tables
+   ================================================== */
+
+table {
+    border-collapse: collapse;
+    max-width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-size: 14px;
+}
+
+th,
+td {
+    padding: 12px 16px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    background: var(--surface-secondary);
+    color: var(--text-primary);
+    font-weight: 600;
+}
+
+.table-scroll {
+    width: 100%;
+    overflow-x: auto;
+}
+
+/* ==================================================
+   Reusable layout components
+   ================================================== */
+
+.app-container {
+    width: 100%;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 32px;
+}
+
+.surface-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    padding: 24px;
+    min-width: 0;
+}
+
+.muted-text {
+    color: var(--text-secondary);
+}
+
+/* ==================================================
+   Feedback messages
+   ================================================== */
+
+p[role="alert"]:not(:empty),
+.feedback-error {
+    padding: 12px 16px;
+    background: var(--danger-light);
+    color: var(--danger);
+    border: 1px solid #fecaca;
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+}
+
+.feedback-success {
+    padding: 12px 16px;
+    background: var(--success-light);
+    color: var(--success);
+    border: 1px solid #a7d8bd;
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+}
+
+/* ==================================================
+   Responsive layout
+   ================================================== */
+
+@media (max-width: 768px) {
+    .app-container {
+        padding: 20px 16px;
+    }
+
+    .surface-card {
+        padding: 18px;
+    }
+
+    th,
+    td {
+        padding: 10px 12px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        transition: none !important;
+        animation: none !important;
+    }
 }

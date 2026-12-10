@@ -1,6 +1,5 @@
 import { createHmac } from "node:crypto"
 import { pool } from "./connection.mjs"
-//import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { getSecret } from "./secrets.mjs"
 
@@ -17,9 +16,9 @@ const respond = (statusCode, data) => ({
 // reuse verifies user logs in with a valid donation center
 export const handler = async (event = {}) => {
   const loginRequired = respond(
-    400,
-    {error: "Login with active donation center account"}
-  )
+    401,
+    { error: "Login with active donation center account" }
+  );
 
   // forward heading (reused)
   const authorization =
@@ -39,22 +38,25 @@ export const handler = async (event = {}) => {
   const itemID = body?.categoryItemID
   if (!Number.isSafeInteger(itemID) || itemID <= 0) {
     return respond(
-      400, 
-      { error: "categoryItemID must be a postive integer"})
+      400,
+      { error: "categoryItemID must be a positive integer" })
   }
 
   // keep connection availible to catch
-  let connection
+  let connection;
+  let transactionStarted = false;
+  let lockAcquired = false;
+  let acquisitionConfirmed = false;
 
   try {
     // reused (verifying signature, algorithm, audience, and expiration)
-    
+
     const audience = "donazion:donation-center"
     const secret = createHmac("sha256", await getSecret("/donazion/prod/JWT_SECRET")).update(audience).digest("hex")
-    
+
     let claims
     try {
-      
+
       claims = jwt.verify(token, secret, { algorithms: ["HS256"], audience })
       } catch {
         return loginRequired
@@ -68,7 +70,7 @@ export const handler = async (event = {}) => {
     const addItem = async (connection, username, itemID) => {
       // find active center by username
       // wishlist entries use center name, reject name that is shared by more than one account
-      // lock center row so two add requests check for duplicates 
+      // lock center row so two add requests check for duplicates
       const [centers] = await connection.execute(
       `SELECT dc.name
         FROM donation_centers dc
@@ -138,24 +140,97 @@ export const handler = async (event = {}) => {
         200, {wishlist});
     };
 
-    // use connection for lock, duplicate check, insert and read
-    connection = await pool.getConnection()
-    await connection.beginTransaction()
-    const response = await addItem(connection, claims.sub, itemID)
+        // Acquire the shared catalog lock before modifying the wishlist.
+    connection = await pool.getConnection();
 
-    //commit before return, validation errors exit before insert
-    await connection.commit()
-    return response
-  } catch (error){
-    
-    //undo uncommited write/keep database errors in servel log
-    await connection?.rollback().catch(() => {})
-    console.error("Could not add wishlist item:", error)
-    return respond(
-      500,
-      {error: "could not add wishlist item"})
-    } finally {
-      //return connection
-      connection?.release()
+    const [locks] = await connection.execute(
+        "SELECT GET_LOCK('donazion_catalog_write', 5) AS acquired"
+    );
+
+    const acquired = locks[0]?.acquired;
+
+    // Reject unexpected lock acquisition responses.
+    if (
+        acquired !== 0 &&
+        acquired !== 1 &&
+        acquired !== "0" &&
+        acquired !== "1"
+    ) {
+        throw new Error("Unable to confirm catalog lock acquisition.");
     }
-}
+
+    acquisitionConfirmed = true;
+    lockAcquired = Number(acquired) === 1;
+
+    if (!lockAcquired) {
+        return respond(503, {
+            error: "Catalog is busy. Please try again."
+        });
+    }
+
+    // Perform validation, insertion, and retrieval in one transaction.
+    await connection.beginTransaction();
+    transactionStarted = true;
+
+    const response = await addItem(
+        connection,
+        claims.sub,
+        itemID
+    );
+
+    await connection.commit();
+    transactionStarted = false;
+
+    return response;
+
+  } catch (error) {
+
+    // Roll back any unfinished transaction.
+    if (connection && transactionStarted) {
+        try {
+            await connection.rollback();
+            transactionStarted = false;
+        } catch {
+            connection.destroy();
+            connection = undefined;
+        }
+    }
+
+    console.error("Could not add wishlist item:", error);
+
+    return respond(500, {
+        error: "Could not add wishlist item"
+    });
+
+  } finally {
+
+    if (connection) {
+        try {
+            // Do not reuse connections with uncertain lock ownership.
+            if (!acquisitionConfirmed || transactionStarted) {
+                connection.destroy();
+            } else {
+
+                // Release the shared lock before returning the connection.
+                if (lockAcquired) {
+                    const [rows] = await connection.execute(
+                        "SELECT RELEASE_LOCK('donazion_catalog_write') AS released"
+                    );
+
+                    if (Number(rows[0]?.released) !== 1) {
+                        throw new Error(
+                            "Unable to confirm catalog lock release."
+                        );
+                    }
+                }
+
+                connection.release();
+            }
+
+        } catch {
+            // Prevent potentially locked connections from being reused.
+            connection.destroy();
+        }
+    }
+  }
+};
